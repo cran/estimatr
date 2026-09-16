@@ -1,0 +1,1293 @@
+<!DOCTYPE html>
+
+<html>
+
+<head>
+
+<meta charset="utf-8" />
+<meta name="generator" content="pandoc" />
+<meta http-equiv="X-UA-Compatible" content="IE=EDGE" />
+
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+
+
+
+<title>estimatr 2.0: what changes, what does not, and why</title>
+
+<script>// Pandoc 2.9 adds attributes on both header and div. We remove the former (to
+// be compatible with the behavior of Pandoc < 2.8).
+document.addEventListener('DOMContentLoaded', function(e) {
+  var hs = document.querySelectorAll("div.section[class*='level'] > :first-child");
+  var i, h, a;
+  for (i = 0; i < hs.length; i++) {
+    h = hs[i];
+    if (!/^h[1-6]$/i.test(h.tagName)) continue;  // it should be a header h1-h6
+    a = h.attributes;
+    while (a.length > 0) h.removeAttribute(a[0].name);
+  }
+});
+</script>
+
+<style type="text/css">
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+span.underline{text-decoration: underline;}
+div.column{display: inline-block; vertical-align: top; width: 50%;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+</style>
+
+
+
+<style type="text/css">
+code {
+white-space: pre;
+}
+.sourceCode {
+overflow: visible;
+}
+</style>
+<style type="text/css" data-origin="pandoc">
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+{ counter-reset: source-line 0; }
+pre.numberSource code > span
+{ position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+{ content: counter(source-line);
+position: relative; left: -1em; text-align: right; vertical-align: baseline;
+border: none; display: inline-block;
+-webkit-touch-callout: none; -webkit-user-select: none;
+-khtml-user-select: none; -moz-user-select: none;
+-ms-user-select: none; user-select: none;
+padding: 0 4px; width: 4em;
+color: #aaaaaa;
+}
+pre.numberSource { margin-left: 3em; border-left: 1px solid #aaaaaa; padding-left: 4px; }
+div.sourceCode
+{ }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+code span.al { color: #ff0000; font-weight: bold; } 
+code span.an { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.at { color: #7d9029; } 
+code span.bn { color: #40a070; } 
+code span.bu { color: #008000; } 
+code span.cf { color: #007020; font-weight: bold; } 
+code span.ch { color: #4070a0; } 
+code span.cn { color: #880000; } 
+code span.co { color: #60a0b0; font-style: italic; } 
+code span.cv { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.do { color: #ba2121; font-style: italic; } 
+code span.dt { color: #902000; } 
+code span.dv { color: #40a070; } 
+code span.er { color: #ff0000; font-weight: bold; } 
+code span.ex { } 
+code span.fl { color: #40a070; } 
+code span.fu { color: #06287e; } 
+code span.im { color: #008000; font-weight: bold; } 
+code span.in { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.kw { color: #007020; font-weight: bold; } 
+code span.op { color: #666666; } 
+code span.ot { color: #007020; } 
+code span.pp { color: #bc7a00; } 
+code span.sc { color: #4070a0; } 
+code span.ss { color: #bb6688; } 
+code span.st { color: #4070a0; } 
+code span.va { color: #19177c; } 
+code span.vs { color: #4070a0; } 
+code span.wa { color: #60a0b0; font-weight: bold; font-style: italic; } 
+</style>
+<script>
+// apply pandoc div.sourceCode style to pre.sourceCode instead
+(function() {
+  var sheets = document.styleSheets;
+  for (var i = 0; i < sheets.length; i++) {
+    if (sheets[i].ownerNode.dataset["origin"] !== "pandoc") continue;
+    try { var rules = sheets[i].cssRules; } catch (e) { continue; }
+    var j = 0;
+    while (j < rules.length) {
+      var rule = rules[j];
+      // check if there is a div.sourceCode rule
+      if (rule.type !== rule.STYLE_RULE || rule.selectorText !== "div.sourceCode") {
+        j++;
+        continue;
+      }
+      var style = rule.style.cssText;
+      // check if color or background-color is set
+      if (rule.style.color === '' && rule.style.backgroundColor === '') {
+        j++;
+        continue;
+      }
+      // replace div.sourceCode by a pre.sourceCode rule
+      sheets[i].deleteRule(j);
+      sheets[i].insertRule('pre.sourceCode{' + style + '}', j);
+    }
+  }
+})();
+</script>
+
+
+
+<style type="text/css">
+
+div.csl-bib-body { }
+div.csl-entry {
+clear: both;
+}
+.hanging div.csl-entry {
+margin-left:2em;
+text-indent:-2em;
+}
+div.csl-left-margin {
+min-width:2em;
+float:left;
+}
+div.csl-right-inline {
+margin-left:2em;
+padding-left:1em;
+}
+div.csl-indent {
+margin-left: 2em;
+}
+</style>
+
+<style type="text/css">body {
+background-color: #fff;
+margin: 1em auto;
+max-width: 700px;
+overflow: visible;
+padding-left: 2em;
+padding-right: 2em;
+font-family: "Open Sans", "Helvetica Neue", Helvetica, Arial, sans-serif;
+font-size: 14px;
+line-height: 1.35;
+}
+#TOC {
+clear: both;
+margin: 0 0 10px 10px;
+padding: 4px;
+width: 400px;
+border: 1px solid #CCCCCC;
+border-radius: 5px;
+background-color: #f6f6f6;
+font-size: 13px;
+line-height: 1.3;
+}
+#TOC .toctitle {
+font-weight: bold;
+font-size: 15px;
+margin-left: 5px;
+}
+#TOC ul {
+padding-left: 40px;
+margin-left: -1.5em;
+margin-top: 5px;
+margin-bottom: 5px;
+}
+#TOC ul ul {
+margin-left: -2em;
+}
+#TOC li {
+line-height: 16px;
+}
+table {
+margin: 1em auto;
+border-width: 1px;
+border-color: #DDDDDD;
+border-style: outset;
+border-collapse: collapse;
+}
+table th {
+border-width: 2px;
+padding: 5px;
+border-style: inset;
+}
+table td {
+border-width: 1px;
+border-style: inset;
+line-height: 18px;
+padding: 5px 5px;
+}
+table, table th, table td {
+border-left-style: none;
+border-right-style: none;
+}
+table thead, table tr.even {
+background-color: #f7f7f7;
+}
+p {
+margin: 0.5em 0;
+}
+blockquote {
+background-color: #f6f6f6;
+padding: 0.25em 0.75em;
+}
+hr {
+border-style: solid;
+border: none;
+border-top: 1px solid #777;
+margin: 28px 0;
+}
+dl {
+margin-left: 0;
+}
+dl dd {
+margin-bottom: 13px;
+margin-left: 13px;
+}
+dl dt {
+font-weight: bold;
+}
+ul {
+margin-top: 0;
+}
+ul li {
+list-style: circle outside;
+}
+ul ul {
+margin-bottom: 0;
+}
+pre, code {
+background-color: #f7f7f7;
+border-radius: 3px;
+color: #333;
+white-space: pre-wrap; 
+}
+pre {
+border-radius: 3px;
+margin: 5px 0px 10px 0px;
+padding: 10px;
+}
+pre:not([class]) {
+background-color: #f7f7f7;
+}
+code {
+font-family: Consolas, Monaco, 'Courier New', monospace;
+font-size: 85%;
+}
+p > code, li > code {
+padding: 2px 0px;
+}
+div.figure {
+text-align: center;
+}
+img {
+background-color: #FFFFFF;
+padding: 2px;
+border: 1px solid #DDDDDD;
+border-radius: 3px;
+border: 1px solid #CCCCCC;
+margin: 0 5px;
+}
+h1 {
+margin-top: 0;
+font-size: 35px;
+line-height: 40px;
+}
+h2 {
+border-bottom: 4px solid #f7f7f7;
+padding-top: 10px;
+padding-bottom: 2px;
+font-size: 145%;
+}
+h3 {
+border-bottom: 2px solid #f7f7f7;
+padding-top: 10px;
+font-size: 120%;
+}
+h4 {
+border-bottom: 1px solid #f7f7f7;
+margin-left: 8px;
+font-size: 105%;
+}
+h5, h6 {
+border-bottom: 1px solid #ccc;
+font-size: 105%;
+}
+a {
+color: #0033dd;
+text-decoration: none;
+}
+a:hover {
+color: #6666ff; }
+a:visited {
+color: #800080; }
+a:visited:hover {
+color: #BB00BB; }
+a[href^="http:"] {
+text-decoration: underline; }
+a[href^="https:"] {
+text-decoration: underline; }
+
+code > span.kw { color: #555; font-weight: bold; } 
+code > span.dt { color: #902000; } 
+code > span.dv { color: #40a070; } 
+code > span.bn { color: #d14; } 
+code > span.fl { color: #d14; } 
+code > span.ch { color: #d14; } 
+code > span.st { color: #d14; } 
+code > span.co { color: #888888; font-style: italic; } 
+code > span.ot { color: #007020; } 
+code > span.al { color: #ff0000; font-weight: bold; } 
+code > span.fu { color: #900; font-weight: bold; } 
+code > span.er { color: #a61717; background-color: #e3d2d2; } 
+</style>
+
+
+
+
+</head>
+
+<body>
+
+
+
+
+<h1 class="title toc-ignore">estimatr 2.0: what changes, what does not,
+and why</h1>
+
+
+
+<div id="the-short-version" class="section level2">
+<h2>The short version</h2>
+<p>estimatr 2.0 is a ground-up rewrite, with the main goals of speed and
+improved code robustness. Almost everything from 1.x runs unchanged and
+returns identical estimates, identical standard errors, identical
+confidence intervals, and identical objects. That claim is underpinned
+by 5,635 test assertions, 695 of which compare against answers recorded
+from an installed estimatr 1.0.6, coefficient by coefficient and
+standard error by standard error, and a further 808 of which compare
+against implementations that share no lineage with estimatr at all. See
+<a href="#how-this-was-checked">How this was checked</a>. No call is
+slower, with gains concentrated where the algorithms changed. See <a href="#speed">Speed</a>.</p>
+<p>estimatr 2.0 introduces a handful of breaking changes:</p>
+<ul>
+<li><code>horvitz_thompson()</code> takes one probability argument
+instead of five.</li>
+<li>Two stargazer helpers are gone.</li>
+<li>the default standard error in a fixed effect model with clusters
+like
+<code>lm_robust(Y ~ Z, fixed_effects = ~blocks, clusters = clusters, data = dat)</code>
+changes from <code>CR2</code> to <code>CR0</code></li>
+</ul>
+<p>estimatr 2.0.0 was rewritten with serious AI assistance (Claude Opus
+5.x and Fable 5.x). Agents reworked the algorithms, explored areas of
+the estimation surface we had neglected, found many speedups, wrote
+thousands of tests, compared to many other regression implementations.
+The trade is some residual robotic prose in some of the documentation
+(though we tried our best to rewrite and enliven).</p>
+<p><code>vignette(&quot;mathematical-notes&quot;)</code> sets out the mathematical
+basis for the package: every estimator is defined in math and then
+validated to machine precision against that definition.</p>
+<p>The release is checked twice over besides, against a recording of an
+installed estimatr 1.0.6, which shows the rewrite moved no answer, and
+against implementations that share no lineage with it
+(<code>sandwich</code>, <code>clubSandwich</code>, <code>ivreg</code>,
+Stata, <code>fixest</code>, <code>plm</code>, <code>blkvar</code>),
+which shows the answers are right. <a href="#how-this-was-checked">How
+this was checked</a> sets out both layers.</p>
+</div>
+<div id="what-does-not-change" class="section level2">
+<h2>What does not change</h2>
+<p>Five of the six estimators keep their 1.x signatures exactly;
+<code>horvitz_thompson()</code> is the subject of the next section:</p>
+<table>
+<colgroup>
+<col width="50%" />
+<col width="50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>function</th>
+<th>signature</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>lm_robust()</code></td>
+<td><code>formula, data, weights, subset, clusters, fixed_effects, se_type, ci, alpha, return_vcov, try_cholesky</code></td>
+</tr>
+<tr class="even">
+<td><code>lm_lin()</code></td>
+<td><code>formula, covariates, data, weights, subset, clusters, se_type, ci, alpha, return_vcov, try_cholesky</code></td>
+</tr>
+<tr class="odd">
+<td><code>iv_robust()</code></td>
+<td><code>formula, data, weights, subset, clusters, fixed_effects, se_type, ci, alpha, diagnostics, return_vcov, try_cholesky</code></td>
+</tr>
+<tr class="even">
+<td><code>difference_in_means()</code></td>
+<td><code>formula, data, blocks, clusters, weights, subset, se_type, condition1, condition2, ci, alpha</code></td>
+</tr>
+<tr class="odd">
+<td><code>lh_robust()</code></td>
+<td><code>..., data, linear_hypothesis</code></td>
+</tr>
+</tbody>
+</table>
+<p>Every S3 method 1.x provided is present and behaves the same way:
+<code>tidy()</code>, <code>glance()</code>, <code>summary()</code>,
+<code>print()</code>, <code>predict()</code>, <code>coef()</code>,
+<code>confint()</code>, <code>vcov()</code>, <code>nobs()</code>,
+<code>update()</code>, plus the texreg and emmeans hooks. One return
+class changes: <code>tidy()</code>, <code>glance()</code>, and the new
+<code>augment()</code> return tibbles, as broom’s methods do, where 1.x
+returned plain data frames. <code>$</code>, <code>[[</code>, and row
+indexing are unaffected; <code>tidy(fit)[, &quot;estimate&quot;]</code> now gives
+a one-column tibble rather than a vector, so write
+<code>tidy(fit)$estimate</code>.</p>
+</div>
+<div id="what-changes-and-why" class="section level2">
+<h2>What changes, and why</h2>
+<div id="horvitz_thompson-takes-one-probability-argument" class="section level3">
+<h3>1. <code>horvitz_thompson()</code> takes one probability
+argument</h3>
+<p>1.x asks you to say what you know about the randomization in five
+different ways, and the right combination depends on the design:</p>
+<div class="sourceCode" id="cb1"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" tabindex="-1"></a><span class="co"># estimatr 1.x. Not run: decl is a randomizr declaration, pr a vector of</span></span>
+<span id="cb1-2"><a href="#cb1-2" tabindex="-1"></a><span class="co"># per-unit probabilities, and pr_mat a matrix of joint probabilities.</span></span>
+<span id="cb1-3"><a href="#cb1-3" tabindex="-1"></a><span class="fu">horvitz_thompson</span>(y <span class="sc">~</span> z, <span class="at">data =</span> dat, <span class="at">ra_declaration =</span> decl)</span>
+<span id="cb1-4"><a href="#cb1-4" tabindex="-1"></a><span class="fu">horvitz_thompson</span>(y <span class="sc">~</span> z, <span class="at">data =</span> dat, <span class="at">condition_prs =</span> <span class="fl">0.4</span>, <span class="at">simple =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb1-5"><a href="#cb1-5" tabindex="-1"></a><span class="fu">horvitz_thompson</span>(y <span class="sc">~</span> z, <span class="at">data =</span> dat, <span class="at">blocks =</span> bl, <span class="at">condition_prs =</span> pr)</span>
+<span id="cb1-6"><a href="#cb1-6" tabindex="-1"></a><span class="fu">horvitz_thompson</span>(y <span class="sc">~</span> z, <span class="at">data =</span> dat, <span class="at">clusters =</span> cl, <span class="at">condition_prs =</span> pr)</span>
+<span id="cb1-7"><a href="#cb1-7" tabindex="-1"></a><span class="fu">horvitz_thompson</span>(y <span class="sc">~</span> z, <span class="at">data =</span> dat, <span class="at">condition_pr_mat =</span> pr_mat)</span></code></pre></div>
+<p>2.0 has one argument, <code>condition_prs</code>, which takes
+whichever object you actually have:</p>
+<div class="sourceCode" id="cb2"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb2-1"><a href="#cb2-1" tabindex="-1"></a><span class="co"># estimatr 2.0. Not run; the same objects as above.</span></span>
+<span id="cb2-2"><a href="#cb2-2" tabindex="-1"></a><span class="fu">horvitz_thompson</span>(y <span class="sc">~</span> z, <span class="at">data =</span> dat, <span class="at">condition_prs =</span> decl)                     <span class="co"># ra_declaration</span></span>
+<span id="cb2-3"><a href="#cb2-3" tabindex="-1"></a><span class="fu">horvitz_thompson</span>(y <span class="sc">~</span> z, <span class="at">data =</span> dat, <span class="at">condition_prs =</span> <span class="fu">c</span>(<span class="st">&quot;0&quot;</span> <span class="ot">=</span> <span class="fl">0.6</span>, <span class="st">&quot;1&quot;</span> <span class="ot">=</span> <span class="fl">0.4</span>))  <span class="co"># named vector</span></span>
+<span id="cb2-4"><a href="#cb2-4" tabindex="-1"></a><span class="fu">horvitz_thompson</span>(y <span class="sc">~</span> z, <span class="at">data =</span> dat, <span class="at">condition_prs =</span> pr_mat)                   <span class="co"># per-unit matrix</span></span></code></pre></div>
+<p>The <code>blocks</code>, <code>clusters</code>, <code>simple</code>,
+<code>ra_declaration</code>, <code>condition_pr_mat</code>,
+<code>subset</code> and <code>return_condition_pr_mat</code> arguments
+are gone, and <code>se_type = &quot;constant&quot;</code> is gone.</p>
+<p><strong>The rationale.</strong> An <code>ra_declaration</code>
+already carries the block structure, the cluster structure, the per-unit
+marginal probabilities, and whether the randomization was simple or
+complete. Passing <code>blocks</code> and <code>clusters</code>
+separately restates information the declaration already holds, and gives
+the estimator two sources of truth that can disagree. Any parametric
+design you can describe in words is a <code>declare_ra()</code>
+call:</p>
+<div class="sourceCode" id="cb3"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb3-1"><a href="#cb3-1" tabindex="-1"></a><span class="fu">declare_ra</span>(<span class="at">blocks =</span> bl, <span class="at">clusters =</span> cl, <span class="at">prob =</span> pi, <span class="at">simple =</span> <span class="cn">FALSE</span>)</span></code></pre></div>
+<p>and any design you cannot describe parametrically is a permutation
+matrix:</p>
+<div class="sourceCode" id="cb4"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb4-1"><a href="#cb4-1" tabindex="-1"></a><span class="fu">declare_ra</span>(<span class="at">permutation_matrix =</span> perm)</span></code></pre></div>
+<p>which replaces <code>condition_pr_mat</code> and, in the process,
+replaces 538 lines of matrix-construction helper code.</p>
+<p><strong>The upside, part one: multi-arm designs.</strong> 1.x refuses
+an <code>ra_declaration</code> with more than two arms. 2.0 contrasts
+any two arms of one, with <code>condition1</code> and
+<code>condition2</code> picking the contrast. The estimand stays the
+average treatment effect over all N units of the design, so
+<code>data</code> must carry one row per unit, including the arms
+outside the contrast; a declaration whose size does not match
+<code>nrow(data)</code> is an error rather than a silent
+misalignment.</p>
+<div class="sourceCode" id="cb5"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb5-1"><a href="#cb5-1" tabindex="-1"></a><span class="fu">library</span>(randomizr)</span>
+<span id="cb5-2"><a href="#cb5-2" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">3</span>)</span>
+<span id="cb5-3"><a href="#cb5-3" tabindex="-1"></a>decl3 <span class="ot">&lt;-</span> <span class="fu">declare_ra</span>(<span class="at">N =</span> <span class="dv">300</span>, <span class="at">conditions =</span> <span class="fu">c</span>(<span class="st">&quot;control&quot;</span>, <span class="st">&quot;T1&quot;</span>, <span class="st">&quot;T2&quot;</span>))</span>
+<span id="cb5-4"><a href="#cb5-4" tabindex="-1"></a>Z3 <span class="ot">&lt;-</span> <span class="fu">conduct_ra</span>(decl3)</span>
+<span id="cb5-5"><a href="#cb5-5" tabindex="-1"></a>dat3 <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(<span class="at">Y =</span> <span class="fu">rnorm</span>(<span class="dv">300</span>) <span class="sc">+</span> <span class="fl">0.4</span> <span class="sc">*</span> (Z3 <span class="sc">==</span> <span class="st">&quot;T1&quot;</span>) <span class="sc">+</span> <span class="fl">0.8</span> <span class="sc">*</span> (Z3 <span class="sc">==</span> <span class="st">&quot;T2&quot;</span>), <span class="at">Z =</span> Z3)</span>
+<span id="cb5-6"><a href="#cb5-6" tabindex="-1"></a></span>
+<span id="cb5-7"><a href="#cb5-7" tabindex="-1"></a><span class="fu">horvitz_thompson</span>(Y <span class="sc">~</span> Z, <span class="at">data =</span> dat3, <span class="at">condition_prs =</span> decl3,</span>
+<span id="cb5-8"><a href="#cb5-8" tabindex="-1"></a>                 <span class="at">condition1 =</span> <span class="st">&quot;control&quot;</span>, <span class="at">condition2 =</span> <span class="st">&quot;T2&quot;</span>)</span>
+<span id="cb5-9"><a href="#cb5-9" tabindex="-1"></a><span class="co">#&gt; Horvitz-Thompson estimator</span></span>
+<span id="cb5-10"><a href="#cb5-10" tabindex="-1"></a><span class="co">#&gt;     Estimate Std. Error  t value     Pr(&gt;|t|)  CI Lower CI Upper DF</span></span>
+<span id="cb5-11"><a href="#cb5-11" tabindex="-1"></a><span class="co">#&gt; T2 0.8289969   0.145345 5.703648 1.172701e-08 0.5441258 1.113868 NA</span></span></code></pre></div>
+<p><strong>The upside, part two: speed.</strong> Passing the declaration
+is what makes the O(1) variance possible. When 2.0 knows the design is
+complete randomization within blocks, it computes the Young’s inequality
+bound from six scalar sums per block rather than from an N-by-N matrix
+of joint probabilities. Passing a bare probability vector instead still
+works, and gives you the conservative simple-randomization bound, valid
+for any design but exact only for Bernoulli assignment. The two paths
+are now visibly different at the call site: an
+<code>ra_declaration</code> buys you the design-aware variance, and a
+plain vector buys you the conservative one. In 1.x that distinction was
+buried in which combination of arguments you happened to supply.</p>
+<div class="sourceCode" id="cb6"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb6-1"><a href="#cb6-1" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">2</span>)</span>
+<span id="cb6-2"><a href="#cb6-2" tabindex="-1"></a>decl <span class="ot">&lt;-</span> <span class="fu">declare_ra</span>(<span class="at">blocks =</span> <span class="fu">rep</span>(<span class="fu">c</span>(<span class="st">&quot;a&quot;</span>, <span class="st">&quot;b&quot;</span>, <span class="st">&quot;c&quot;</span>, <span class="st">&quot;d&quot;</span>), <span class="at">each =</span> <span class="dv">50</span>), <span class="at">prob =</span> <span class="fl">0.4</span>)</span>
+<span id="cb6-3"><a href="#cb6-3" tabindex="-1"></a>Z <span class="ot">&lt;-</span> <span class="fu">conduct_ra</span>(decl)</span>
+<span id="cb6-4"><a href="#cb6-4" tabindex="-1"></a>dat_ht <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(<span class="at">Y =</span> <span class="fu">rnorm</span>(<span class="dv">200</span>) <span class="sc">+</span> <span class="fl">0.5</span> <span class="sc">*</span> Z, <span class="at">Z =</span> Z)</span>
+<span id="cb6-5"><a href="#cb6-5" tabindex="-1"></a></span>
+<span id="cb6-6"><a href="#cb6-6" tabindex="-1"></a><span class="fu">horvitz_thompson</span>(Y <span class="sc">~</span> Z, <span class="at">data =</span> dat_ht, <span class="at">condition_prs =</span> decl)</span>
+<span id="cb6-7"><a href="#cb6-7" tabindex="-1"></a><span class="co">#&gt; Horvitz-Thompson estimator</span></span>
+<span id="cb6-8"><a href="#cb6-8" tabindex="-1"></a><span class="co">#&gt;    Estimate Std. Error  t value    Pr(&gt;|t|)  CI Lower  CI Upper DF</span></span>
+<span id="cb6-9"><a href="#cb6-9" tabindex="-1"></a><span class="co">#&gt; 1 0.4071871  0.1414074 2.879532 0.003982658 0.1300337 0.6843405 NA</span></span></code></pre></div>
+</div>
+<div id="clustered-fixed-effects-get-a-different-default-standard-error" class="section level3">
+<h3>2. Clustered fixed effects get a different default standard
+error</h3>
+<p><strong>One default moves, and it is the only one.</strong>
+<code>fixed_effects</code> used together with <code>clusters</code> now
+defaults to <code>se_type = &quot;CR0&quot;</code>, where 1.x defaulted to
+<code>&quot;CR2&quot;</code>. Every other <code>fixed_effects</code> call gives
+you exactly what 1.x gave you, to the last bit, only much faster. Point
+estimates are unchanged everywhere, including in the clustered case.</p>
+<div class="sourceCode" id="cb7"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb7-1"><a href="#cb7-1" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">343</span>)</span>
+<span id="cb7-2"><a href="#cb7-2" tabindex="-1"></a>dat <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(</span>
+<span id="cb7-3"><a href="#cb7-3" tabindex="-1"></a>  <span class="at">y =</span> <span class="fu">rnorm</span>(<span class="dv">1000</span>), <span class="at">x =</span> <span class="fu">rnorm</span>(<span class="dv">1000</span>), <span class="at">z =</span> <span class="fu">rbinom</span>(<span class="dv">1000</span>, <span class="dv">1</span>, <span class="fl">0.5</span>),</span>
+<span id="cb7-4"><a href="#cb7-4" tabindex="-1"></a>  <span class="at">cl =</span> <span class="fu">rep</span>(<span class="dv">1</span><span class="sc">:</span><span class="dv">100</span>, <span class="at">each =</span> <span class="dv">10</span>), <span class="at">bl =</span> <span class="fu">rep</span>(<span class="dv">1</span><span class="sc">:</span><span class="dv">50</span>, <span class="at">each =</span> <span class="dv">20</span>), <span class="at">bl2 =</span> <span class="fu">rep</span>(<span class="dv">1</span><span class="sc">:</span><span class="dv">20</span>, <span class="at">times =</span> <span class="dv">50</span>)</span>
+<span id="cb7-5"><a href="#cb7-5" tabindex="-1"></a>)</span>
+<span id="cb7-6"><a href="#cb7-6" tabindex="-1"></a></span>
+<span id="cb7-7"><a href="#cb7-7" tabindex="-1"></a><span class="co"># unclustered, one factor: HC2, as in 1.x</span></span>
+<span id="cb7-8"><a href="#cb7-8" tabindex="-1"></a><span class="fu">lm_robust</span>(y <span class="sc">~</span> z <span class="sc">+</span> x, <span class="at">data =</span> dat, <span class="at">fixed_effects =</span> <span class="sc">~</span> bl)<span class="sc">$</span>se_type</span>
+<span id="cb7-9"><a href="#cb7-9" tabindex="-1"></a><span class="co">#&gt; [1] &quot;HC2&quot;</span></span>
+<span id="cb7-10"><a href="#cb7-10" tabindex="-1"></a></span>
+<span id="cb7-11"><a href="#cb7-11" tabindex="-1"></a><span class="co"># unclustered, two factors: still HC2, as in 1.x</span></span>
+<span id="cb7-12"><a href="#cb7-12" tabindex="-1"></a><span class="fu">lm_robust</span>(y <span class="sc">~</span> z <span class="sc">+</span> x, <span class="at">data =</span> dat, <span class="at">fixed_effects =</span> <span class="sc">~</span> bl <span class="sc">+</span> bl2)<span class="sc">$</span>se_type</span>
+<span id="cb7-13"><a href="#cb7-13" tabindex="-1"></a><span class="co">#&gt; [1] &quot;HC2&quot;</span></span></code></pre></div>
+<p>The change warns once per session rather than once per call, since
+absorbed fixed effects are usually fitted in a loop. Writing
+<code>se_type = &quot;CR0&quot;</code> accepts the new default and removes the
+warning; writing <code>se_type = &quot;CR2&quot;</code> gets the 1.x number back
+exactly, also without warning.</p>
+<p><strong>Why everything else got faster.</strong> HC2 and HC3 are
+built from the leverage values of the full design matrix, the one with
+every fixed-effect dummy in it. Absorbing fixed effects by demeaning is
+precisely the decision not to build that matrix, which is why 1.x had to
+expand the dummies to compute them, and why it took 41 seconds to fit
+40,000 observations across 2,000 blocks. The way out is an identity. The
+projection onto the full design splits exactly into the projection onto
+the dummies and the projection onto the demeaned covariates:</p>
+<pre><code>P_[X | D] = P_D + P_{M_D X}</code></pre>
+<p>so each leverage value is the demeaned-X hat value plus
+<code>diag(P_D)</code>, and that second piece is cheap: with one factor
+it is just each unit’s weight share within its own group, and with
+several it costs a factorisation the size of the design’s narrowest
+dimension. No dummy matrix is ever built, at any number of factors. Same
+numbers, without the matrix that made them slow.</p>
+<p><strong>Why CR2 is the exception.</strong> Its adjustment comes from
+cluster-level <em>blocks</em> of the hat matrix rather than from the
+leverage diagonal, and blocks do not decompose the way the diagonal
+does. So CR2 still has to write the dummies out, which is roughly cubic
+in the number of levels and gives back the whole reason to absorb fixed
+effects in the first place. That is why it is the one default that
+moves. Ask for it by name and you still get it, exact and equal to
+1.0.6:</p>
+<div class="sourceCode" id="cb9"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb9-1"><a href="#cb9-1" tabindex="-1"></a><span class="fu">lm_robust</span>(y <span class="sc">~</span> z <span class="sc">+</span> x, <span class="at">data =</span> dat, <span class="at">fixed_effects =</span> <span class="sc">~</span> bl,</span>
+<span id="cb9-2"><a href="#cb9-2" tabindex="-1"></a>          <span class="at">clusters =</span> cl, <span class="at">se_type =</span> <span class="st">&quot;CR2&quot;</span>)<span class="sc">$</span>std.error</span>
+<span id="cb9-3"><a href="#cb9-3" tabindex="-1"></a><span class="co">#&gt;          z          x </span></span>
+<span id="cb9-4"><a href="#cb9-4" tabindex="-1"></a><span class="co">#&gt; 0.06167608 0.03165573</span></span></code></pre></div>
+<p><strong>What the speed buys.</strong> Absorbing a large number of
+fixed effects and still getting HC2 was impractical before. 40,000
+observations across 2,000 blocks takes 41 seconds in 1.x and about 4
+milliseconds in 2.0, for a bit-identical number. Two-way tells most:
+50,000 observations across 1,000 x 30 groups takes 1.x 12.5 seconds and
+2.0 7 milliseconds. The memory is the more telling half. Peak resident
+set size for the whole R process is 1,564 MB in 1.x against 292 MB here,
+and 265 MB of that 292 is an empty R session with the package loaded, so
+the fit itself costs about 27 MB where 1.x needed 1.3 GB. The dummy
+matrix that made wide fixed effects impractical is never allocated, and
+because it is built in C++ rather than in R, <code>gc()</code> never saw
+it and only the process’s resident size does.</p>
+<p><strong>A rank-deficiency bug goes with it.</strong> If one FE factor
+is spanned by the others (a nested factor, or a disconnected design),
+the FE design is rank deficient. 1.x expanded the dummies, let a pivoted
+QR drop the redundant columns, and read the hat values off the padded
+design, so its absorbed answer disagreed with its own explicit-dummy
+fit. Taking <code>diag(P_D)</code> through a pseudo-inverse is exact at
+any rank, so 2.0 returns the dummy-regression answer, and uses the
+design’s true rank for the residual degrees of freedom rather than the
+nominal level count.</p>
+<p>The two-way example just above is one of these designs, which is
+worth knowing because it was not constructed to be. Its 1,029
+fixed-effect columns have rank 1,020, so nine levels are spanned by the
+others. 2.0’s absorbed standard error matches its own explicit-dummy fit
+to 4.3e-17; 1.0.6’s disagrees with its own by 1.9e-6, in the fourth
+significant digit. That is the only row in this vignette where the two
+versions do not agree to floating point, and the disagreement is 1.x
+being wrong rather than a change of convention.</p>
+</div>
+<div id="functions-that-are-gone" class="section level3">
+<h3>3. Functions that are gone</h3>
+<p><code>starprep()</code> and <code>commarobust()</code> were stargazer
+conveniences. Both are removed, and both remain as names that error and
+name the replacement, so a 1.x script says what happened rather than
+failing with “could not find function”.</p>
+<div class="sourceCode" id="cb10"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb10-1"><a href="#cb10-1" tabindex="-1"></a><span class="fu">starprep</span>(<span class="fu">lm</span>(y <span class="sc">~</span> z, <span class="at">data =</span> dat))</span>
+<span id="cb10-2"><a href="#cb10-2" tabindex="-1"></a><span class="co">#&gt; Error:</span></span>
+<span id="cb10-3"><a href="#cb10-3" tabindex="-1"></a><span class="co">#&gt; ! `starprep()` was removed in estimatr 2.0.</span></span>
+<span id="cb10-4"><a href="#cb10-4" tabindex="-1"></a><span class="co">#&gt; It prepared fits for stargazer, which is no longer maintained.</span></span>
+<span id="cb10-5"><a href="#cb10-5" tabindex="-1"></a><span class="co">#&gt; Use modelsummary, which reads `tidy()` and `glance()` and so works on every estimator in this package:</span></span>
+<span id="cb10-6"><a href="#cb10-6" tabindex="-1"></a><span class="co">#&gt;   modelsummary::modelsummary(list(fit1, fit2))</span></span></code></pre></div>
+<p><code>declaration_to_condition_pr_mat()</code>,
+<code>gen_pr_matrix_cluster()</code> and
+<code>permutations_to_condition_pr_mat()</code> are not exported. They
+built the <code>condition_pr_mat</code> that
+<code>horvitz_thompson()</code> no longer accepts, and the new variance
+does not need one. These three are simply absent rather than deprecated,
+because unlike the stargazer helpers they have no user-facing
+replacement to point at.</p>
+</div>
+</div>
+<div id="porting-an-existing-script" class="section level2">
+<h2>Porting an existing script</h2>
+<p>Four greps cover every breaking change. Whatever they do not find
+needs no attention.</p>
+<table>
+<colgroup>
+<col width="33%" />
+<col width="33%" />
+<col width="33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Grep for</th>
+<th>Replace with</th>
+<th>Where it bites</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>ra_declaration</code>, <code>condition_pr_mat</code>,
+<code>simple =</code>, or <code>blocks</code>/<code>clusters</code>
+inside <code>horvitz_thompson()</code></td>
+<td>one <code>condition_prs =</code>, holding a declaration, a named
+vector, or a matrix</td>
+<td>Horvitz-Thompson designs</td>
+</tr>
+<tr class="even">
+<td><code>fixed_effects</code> with no <code>se_type</code> named,
+<em>and</em> <code>clusters</code></td>
+<td>nothing, or name the <code>se_type</code> you want</td>
+<td>absorbed fixed effects with clusters: the default moved, see
+below</td>
+</tr>
+<tr class="odd">
+<td><code>starprep</code>, <code>commarobust</code>,
+<code>declaration_to_condition_pr_mat</code>,
+<code>gen_pr_matrix_cluster</code>,
+<code>permutations_to_condition_pr_mat</code></td>
+<td>the first two have no replacement here; the last three are
+unnecessary</td>
+<td>table output, HT internals</td>
+</tr>
+<tr class="even">
+<td><code>fixed_effects =</code> followed by anything that is not a
+<code>~</code></td>
+<td>wrap the grouping variable in a formula:
+<code>fixed_effects = ~ block</code></td>
+<td>code that passed a bare column name or a vector</td>
+</tr>
+</tbody>
+</table>
+<p>The first row stops with R’s own <code>unused argument</code> error,
+which names the argument you passed but not what to use instead, so it
+is worth grepping for rather than waiting for. The third row is the
+other way round: <code>starprep()</code> and <code>commarobust()</code>
+still exist as functions that error and name their replacement, while
+the three matrix builders are simply gone and fail with
+<code>could not find function</code>. The fourth still runs, and still
+gives the 1.x answer, but warns: enforcing the formula is the resolution
+of issue #304, and a warning enforces it without breaking a working
+script.</p>
+<p><strong>The second row is the one to read carefully, because it moves
+a number, and it is the only place in the release where a default
+does.</strong> With no <code>se_type</code> named,
+<code>lm_robust(y ~ z, fixed_effects = ~ block, clusters = cl)</code>
+gets CR2 from 1.x and CR0 from 2.0. The point estimate is identical;
+only the standard error moves. It warns once per session, so nothing
+changes silently and nothing spams a simulation loop. Writing
+<code>se_type = &quot;CR0&quot;</code> accepts the new default and removes the
+warning; writing <code>se_type = &quot;CR2&quot;</code> gets you the 1.x number
+exactly, at the cost of expanding the dummies.</p>
+<p><strong>Fixed effects without clusters are unaffected, at any number
+of factors.</strong> The default is HC2 in both versions and the numbers
+are bit-identical, whether you absorb one factor or five. Earlier drafts
+of 2.0 did move this default to HC1 for two or more factors, on the
+belief that the leverage identity held only for one; it holds for any
+number, so there is nothing to trade away and the default stays where
+1.x had it. If a published fixed-effects standard error turns on which
+adjustment you used, name the <code>se_type</code> rather than taking
+the default.</p>
+</div>
+<div id="what-is-new" class="section level2">
+<h2>What is new</h2>
+<p>Five things 1.x cannot do, all of which fall out of the rewrite
+rather than being bolted on.</p>
+<p><strong>Multi-arm Horvitz-Thompson.</strong> 1.x refuses an
+<code>ra_declaration</code> with more than two arms. 2.0 contrasts any
+two arms of one, with the estimand still defined over all N units of the
+design. See <a href="#what-changes-and-why">What changes, and why</a>
+for the call.</p>
+<p><strong>A joint hypothesis test.</strong> <code>lh_robust()</code>
+returns a <code>joint_hypothesis</code> element carrying a Wald F
+statistic on cluster-adjusted degrees of freedom, which 1.x declines to
+compute.</p>
+<p><strong>Residuals.</strong> <code>residuals(fit)</code> returns them,
+on the scale of the data, in the original row order for clustered fits,
+and structural rather than first-stage for <code>iv_robust()</code>. In
+1.x the slot was <code>NULL</code> for every estimator.</p>
+<p><strong>A warning when a regressor is dropped.</strong> Collinear
+terms come back as NA coefficients in both versions; only one of them
+tells you which terms it dropped.</p>
+<p><strong>Blocked designs whose blocks are not all the same
+shape.</strong> 1.x either errors on such a design or applies the
+matched-pairs estimator to every block, big ones included. 2.0 uses the
+estimators of <span class="citation">Pashley and Miratrix (<a href="#ref-pashleymiratrix2021">2021</a>)</span>. See below, which is
+worth a section of its own.</p>
+</div>
+<div id="blocked-designs-whose-blocks-are-not-all-the-same-shape" class="section level2">
+<h2>Blocked designs whose blocks are not all the same shape</h2>
+<p>1.x handles two kinds of blocked design and refuses everything
+between them. If every block has at least two treated and two control
+units, each block carries its own Neyman variance. If every block is a
+matched pair, the variance comes from the variation across pairs. A
+design with both, or a block holding one treated unit and three control
+units, either errors or silently applies the matched-pairs estimator to
+every block after a warning.</p>
+<p>Such designs are not exotic. Coarsened exact matching, full matching,
+and multisite trials with one or two sites per stratum all produce
+them.</p>
+<p>The substantive correction is to classify blocks by how many units
+each <strong>arm</strong> holds, not by how large the block is. A block
+of eight units with one of them treated has no more estimable
+within-block variance than a matched pair does; the singleton arm gives
+you one number, and one number has no variance. 2.0 implements the three
+estimators of <span class="citation">Pashley and Miratrix (<a href="#ref-pashleymiratrix2021">2021</a>)</span> on that
+classification:</p>
+<ul>
+<li>Blocks with at least two units in each arm contribute their own
+Neyman variance, their equation 4.</li>
+<li>Blocks with a singleton arm contribute through the variation across
+such blocks, their equation 8, the “unified” estimator, which requires
+no two blocks to share a size. With equal sizes it reduces to the usual
+matched-pairs estimator, their equation 5, which is used directly
+because equation 8 is undefined at two equal-sized blocks.</li>
+<li>A design with both kinds combines the parts by squared share of the
+sample, their section 3.3.</li>
+</ul>
+<p>Here is a design with both: twenty blocks of ten units with five
+treated, and twelve blocks of four units with one treated.</p>
+<div class="sourceCode" id="cb11"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb11-1"><a href="#cb11-1" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">7</span>)</span>
+<span id="cb11-2"><a href="#cb11-2" tabindex="-1"></a>big <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(</span>
+<span id="cb11-3"><a href="#cb11-3" tabindex="-1"></a>  <span class="at">bl =</span> <span class="fu">rep</span>(<span class="fu">paste0</span>(<span class="st">&quot;big&quot;</span>, <span class="dv">1</span><span class="sc">:</span><span class="dv">20</span>), <span class="at">each =</span> <span class="dv">10</span>),</span>
+<span id="cb11-4"><a href="#cb11-4" tabindex="-1"></a>  <span class="at">z =</span> <span class="fu">rep</span>(<span class="fu">rep</span>(<span class="dv">0</span><span class="sc">:</span><span class="dv">1</span>, <span class="at">each =</span> <span class="dv">5</span>), <span class="at">times =</span> <span class="dv">20</span>)</span>
+<span id="cb11-5"><a href="#cb11-5" tabindex="-1"></a>)</span>
+<span id="cb11-6"><a href="#cb11-6" tabindex="-1"></a>small <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(</span>
+<span id="cb11-7"><a href="#cb11-7" tabindex="-1"></a>  <span class="at">bl =</span> <span class="fu">rep</span>(<span class="fu">paste0</span>(<span class="st">&quot;sm&quot;</span>, <span class="dv">1</span><span class="sc">:</span><span class="dv">12</span>), <span class="at">each =</span> <span class="dv">4</span>),</span>
+<span id="cb11-8"><a href="#cb11-8" tabindex="-1"></a>  <span class="at">z =</span> <span class="fu">rep</span>(<span class="fu">c</span>(<span class="dv">1</span>, <span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">0</span>), <span class="at">times =</span> <span class="dv">12</span>)</span>
+<span id="cb11-9"><a href="#cb11-9" tabindex="-1"></a>)</span>
+<span id="cb11-10"><a href="#cb11-10" tabindex="-1"></a>dat_bl <span class="ot">&lt;-</span> <span class="fu">rbind</span>(big, small)</span>
+<span id="cb11-11"><a href="#cb11-11" tabindex="-1"></a>dat_bl<span class="sc">$</span>y <span class="ot">&lt;-</span> <span class="fu">rnorm</span>(<span class="fu">nrow</span>(dat_bl)) <span class="sc">+</span> <span class="fl">0.3</span> <span class="sc">*</span> dat_bl<span class="sc">$</span>z</span>
+<span id="cb11-12"><a href="#cb11-12" tabindex="-1"></a></span>
+<span id="cb11-13"><a href="#cb11-13" tabindex="-1"></a><span class="fu">difference_in_means</span>(y <span class="sc">~</span> z, <span class="at">data =</span> dat_bl, <span class="at">blocks =</span> bl)</span>
+<span id="cb11-14"><a href="#cb11-14" tabindex="-1"></a><span class="co">#&gt; Design:  Hybrid blocked </span></span>
+<span id="cb11-15"><a href="#cb11-15" tabindex="-1"></a><span class="co">#&gt;   Estimate Std. Error  t value   Pr(&gt;|t|)    CI Lower  CI Upper       DF</span></span>
+<span id="cb11-16"><a href="#cb11-16" tabindex="-1"></a><span class="co">#&gt; z 0.222323  0.1175722 1.890949 0.06073167 -0.01015715 0.4548032 137.7128</span></span></code></pre></div>
+<p>1.x will not fit that design at all. It stops with</p>
+<pre><code>Error: If design is not pair-matched, every block must have at least two
+treated and control units.</code></pre>
+<p>Replace the twelve four-unit blocks with twelve matched pairs and 1.x
+does fit it, by warning and then treating all thirty-two blocks as
+pairs. The point estimates agree, because the point estimator was never
+at issue. The standard error comes out 23% larger and the degrees of
+freedom are 31 rather than 168.9, because twenty blocks that could have
+supplied their own within-block variance are thrown into the
+across-block calculation instead.</p>
+<div class="sourceCode" id="cb13"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb13-1"><a href="#cb13-1" tabindex="-1"></a>pairs <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(<span class="at">bl =</span> <span class="fu">rep</span>(<span class="fu">paste0</span>(<span class="st">&quot;pr&quot;</span>, <span class="dv">1</span><span class="sc">:</span><span class="dv">12</span>), <span class="at">each =</span> <span class="dv">2</span>), <span class="at">z =</span> <span class="fu">rep</span>(<span class="fu">c</span>(<span class="dv">1</span>, <span class="dv">0</span>), <span class="at">times =</span> <span class="dv">12</span>))</span>
+<span id="cb13-2"><a href="#cb13-2" tabindex="-1"></a>dat_pr <span class="ot">&lt;-</span> <span class="fu">rbind</span>(big, pairs)</span>
+<span id="cb13-3"><a href="#cb13-3" tabindex="-1"></a>dat_pr<span class="sc">$</span>y <span class="ot">&lt;-</span> <span class="fu">rnorm</span>(<span class="fu">nrow</span>(dat_pr)) <span class="sc">+</span> <span class="fl">0.3</span> <span class="sc">*</span> dat_pr<span class="sc">$</span>z</span>
+<span id="cb13-4"><a href="#cb13-4" tabindex="-1"></a></span>
+<span id="cb13-5"><a href="#cb13-5" tabindex="-1"></a><span class="fu">difference_in_means</span>(y <span class="sc">~</span> z, <span class="at">data =</span> dat_pr, <span class="at">blocks =</span> bl)</span>
+<span id="cb13-6"><a href="#cb13-6" tabindex="-1"></a><span class="co">#&gt; Design:  Hybrid blocked </span></span>
+<span id="cb13-7"><a href="#cb13-7" tabindex="-1"></a><span class="co">#&gt;    Estimate Std. Error  t value   Pr(&gt;|t|)   CI Lower CI Upper       DF</span></span>
+<span id="cb13-8"><a href="#cb13-8" tabindex="-1"></a><span class="co">#&gt; z 0.3615922  0.1414606 2.556134 0.01146546 0.08233344 0.640851 168.8879</span></span></code></pre></div>
+<p>Under estimatr 1.0.6 the same call warns that some blocks hold two
+units while others hold more, reports
+<code>design = &quot;Matched-pair&quot;</code>, and returns the same estimate of
+0.3616 with a standard error of 0.1741 on 31 degrees of freedom, against
+0.1415 on 168.9 here.</p>
+<p>The <code>design</code> element reports which case applied, so you
+never have to infer it from the block sizes: <code>&quot;Blocked&quot;</code> when
+every block has two units per arm, <code>&quot;Matched-pair&quot;</code> when
+every block is a pair, <code>&quot;Small blocks&quot;</code> when every block has
+a singleton arm without all being pairs, and
+<code>&quot;Hybrid blocked&quot;</code> when the design mixes the two.</p>
+<div class="sourceCode" id="cb14"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb14-1"><a href="#cb14-1" tabindex="-1"></a><span class="fu">difference_in_means</span>(y <span class="sc">~</span> z, <span class="at">data =</span> dat_bl, <span class="at">blocks =</span> bl)<span class="sc">$</span>design</span>
+<span id="cb14-2"><a href="#cb14-2" tabindex="-1"></a><span class="co">#&gt; [1] &quot;Hybrid blocked&quot;</span></span></code></pre></div>
+<p>Degrees of freedom are not treated in the paper, which stops at the
+variance. 2.0 combines the two components by Welch-Satterthwaite, which
+reduces to <code>n - 2K</code> for an all-big design and to
+<code>K - 1</code> for an all-small one, matching what each literature
+uses on its own.</p>
+<p>Two designs are refused, because the variance genuinely cannot be
+estimated rather than because the software is unwilling. The first is a
+design with exactly one block holding a singleton arm, which leaves
+nothing to compare that block against and would contribute a variance of
+zero:</p>
+<div class="sourceCode" id="cb15"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb15-1"><a href="#cb15-1" tabindex="-1"></a>dat_one <span class="ot">&lt;-</span> <span class="fu">rbind</span>(big, <span class="fu">data.frame</span>(<span class="at">bl =</span> <span class="st">&quot;sm1&quot;</span>, <span class="at">z =</span> <span class="fu">c</span>(<span class="dv">1</span>, <span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">0</span>)))</span>
+<span id="cb15-2"><a href="#cb15-2" tabindex="-1"></a>dat_one<span class="sc">$</span>y <span class="ot">&lt;-</span> <span class="fu">rnorm</span>(<span class="fu">nrow</span>(dat_one))</span>
+<span id="cb15-3"><a href="#cb15-3" tabindex="-1"></a><span class="fu">difference_in_means</span>(y <span class="sc">~</span> z, <span class="at">data =</span> dat_one, <span class="at">blocks =</span> bl)</span>
+<span id="cb15-4"><a href="#cb15-4" tabindex="-1"></a><span class="co">#&gt; Error in `blocked_variance_pm()`:</span></span>
+<span id="cb15-5"><a href="#cb15-5" tabindex="-1"></a><span class="co">#&gt; ! Only one block has a single treated or control unit (block sm1).</span></span>
+<span id="cb15-6"><a href="#cb15-6" tabindex="-1"></a><span class="co">#&gt; The variance contributed by such blocks is estimated from the variation across them, so at least two are needed.</span></span>
+<span id="cb15-7"><a href="#cb15-7" tabindex="-1"></a><span class="co">#&gt; Merge that block with another, drop it, or use `lm_robust()` with block fixed effects.</span></span></code></pre></div>
+<p>The second is a set of differently-sized singleton-arm blocks in
+which one holds half or more of their units, which is the condition
+equation 8 needs to stay defined and conservative. Both messages name
+the offending block and suggest merging blocks or using
+<code>lm_robust()</code> with block fixed effects.</p>
+<p>Standard errors agree to 1e-10 with
+<code>blkvar::block_estimator(method = &quot;hybrid_p&quot;)</code>, the authors’
+own implementation, across all-big, all-small, matched-pair, and hybrid
+designs. All-big designs and matched pairs return exactly what they
+always did.</p>
+<p><strong>Blocks of clusters are a different problem, and are not
+covered.</strong> Pashley and Miratrix treat treatment assigned within
+blocks, not blocks of clusters; clusters appear once in their paper, to
+be set aside. Blocked designs with <code>clusters</code> therefore keep
+the earlier estimators, and a block with a single treated or single
+control <strong>cluster</strong> is refused outright. See <a href="#current-status">Current status</a> for what turned up when that
+boundary was checked.</p>
+</div>
+<div id="speed" class="section level2">
+<h2>Speed</h2>
+<p>No call is slower in 2.0, and the gains concentrate where the
+algorithms changed. Ordinary <code>lm_robust()</code> is about 2.5x
+faster. Absorbed fixed effects are about 470x faster at 500 blocks and
+about 9,800x faster at 2,000, returning bit-identical numbers, and the
+two-way fit that cost 1.3 GB in 1.x costs about 27 MB here.
+Horvitz-Thompson under complete randomization is about 1,100x faster at
+N = 3,000, because the N-by-N joint inclusion probability matrix is
+never built.</p>
+<p>Full tables, the measurement method, and a script that reproduces
+them are on the <a href="https://declaredesign.org/r/estimatr/articles/performance.html">Performance</a>
+page.</p>
+</div>
+<div id="how-this-was-checked" class="section level2">
+<h2>How this was checked</h2>
+<p><strong>The first layer asks whether the rewrite changed an
+answer.</strong> 695 assertions compare 2.0 against answers recorded
+from an installed estimatr 1.0.6, coefficient by coefficient and
+standard error by standard error, across every supported standard error
+type, weighted and unweighted, clustered and unclustered, single and
+multivariate outcomes. A separate file pins the entire returned surface
+of sixteen fit types, names as well as values, because a package’s
+compatibility surface is what it returns rather than what it exports:
+during development six fields went missing from fitted objects and a
+seventh returned a wrong value, and neither a <code>NAMESPACE</code>
+diff nor a search of every reverse dependency’s source could see it,
+since no export changed and no call site changed either.</p>
+<p><strong>The second layer asks whether the answer is right, which the
+first cannot.</strong> Anything estimatr inherited from 1.0.6, error
+included, passes a comparison against 1.0.6 in silence. So 808 further
+assertions compare against implementations built independently of this
+one:</p>
+<table>
+<colgroup>
+<col width="33%" />
+<col width="33%" />
+<col width="33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>checked against</th>
+<th>what it covers</th>
+<th>how</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>sandwich</code></td>
+<td>HC0 through HC3 and both cluster corrections, weighted and not</td>
+<td>live, same session, 1e-10</td>
+</tr>
+<tr class="even">
+<td><code>clubSandwich</code></td>
+<td>CR2 and its Satterthwaite degrees of freedom, including under
+absorption</td>
+<td>live, same session, 1e-10</td>
+</tr>
+<tr class="odd">
+<td><code>ivreg</code></td>
+<td>2SLS HC2 and HC3, via <code>sandwich</code> on an <code>ivreg</code>
+fit</td>
+<td>live, same session, 1e-10</td>
+</tr>
+<tr class="even">
+<td>Stata <code>regress</code>, <code>areg</code>,
+<code>ivregress</code></td>
+<td><code>se_type = &quot;stata&quot;</code>, with and without absorbed fixed
+effects; the first-stage, endogeneity, and robust over-identification
+tests, via <code>estat</code></td>
+<td>frozen output, tolerance per value</td>
+</tr>
+<tr class="odd">
+<td><code>fixest</code>, <code>plm</code></td>
+<td>absorption, by two independent routes</td>
+<td>recorded fixture, versions recorded</td>
+</tr>
+<tr class="even">
+<td><code>blkvar</code></td>
+<td>the blocked-design variance, from the authors of the estimator</td>
+<td>live</td>
+</tr>
+<tr class="odd">
+<td>a hand-built Lin specification</td>
+<td><code>lm_lin</code>, including its weighted paths</td>
+<td>live, all 36 cells</td>
+</tr>
+</tbody>
+</table>
+<p>estimatr matches <code>sandwich</code>, <code>clubSandwich</code> and
+<code>ivreg</code> to machine precision everywhere they overlap,
+weighted included, with the CR2 Satterthwaite degrees of freedom
+exact.</p>
+<p><code>sandwich</code> and <code>clubSandwich</code> are compared
+live, in one session, because both sides then run on one BLAS and can be
+held far tighter than any recording. <code>fixest</code> and
+<code>plm</code> are recorded instead, with their versions, because both
+change small-sample defaults between releases and a live test would fail
+on somebody else’s release note rather than on anything here. Stata
+tolerances are derived per value from the digits Stata actually printed,
+since the printed precision spans four orders of magnitude across those
+tables and one constant would be either far too loose or far too
+tight.</p>
+<p><strong>Where the answers genuinely differ, the difference is
+asserted rather than dropped.</strong> A comparison quietly excluded
+because it disagrees looks exactly like one that was never written, on
+any green run. Weighted HC2 against Stata is therefore pinned twice, as
+equal to the R reference to machine precision and as different from
+Stata by a bounded amount, and weighted 2SLS root MSE the same way.</p>
+<p><strong>estimatr agrees with the maintained reference implementation,
+and the agreement is exact.</strong> 2SLS admits two candidate leverage
+values, and which one you get from <code>sandwich</code> depends on
+which 2SLS object you hand it, since <code>sandwich</code> has no
+leverage convention of its own: it calls <code>hatvalues()</code> on the
+fit. estimatr uses the leverage of the second-stage regression,
+<code>h = xhat&#39;(Xhat&#39;Xhat)^-1 xhat</code>, the diagonal of an orthogonal
+projection. So does the <code>ivreg</code> package, and
+<code>sandwich::vcovHC()</code> applied to an
+<code>ivreg::ivreg()</code> fit returns estimatr’s standard errors to
+machine precision, HC2 and HC3 alike.</p>
+<p>The other candidate is <code>diag(H*)</code>, where <code>H*</code>
+is the matrix taking <code>y</code> to the fitted values. <span class="citation">Belsley et al. (<a href="#ref-belsleykuhwelsch1980">1980</a>)</span> considered it for 2SLS
+diagnostics, observed that <code>H*</code> is idempotent but asymmetric,
+and recommended the second-stage hatvalues instead, on the ground that
+the diagonal of an asymmetric matrix is not a leverage. <span class="citation">Fox et al. (<a href="#ref-foxkleiberzeileis2026">2026</a>)</span> adopt that
+recommendation as the default in <code>ivreg</code>, whose vignette puts
+it plainly: the diagonal elements of <code>H*</code> “can’t be treated
+as summary measures of leverage, that is, as hatvalues.” Achim Zeileis
+is also the author of <code>sandwich</code>.</p>
+<p><strong>Where you will see a difference is against
+<code>AER::ivreg()</code></strong>, whose <code>hatvalues()</code>
+method predates the <code>ivreg</code> package and returns
+<code>diag(H*)</code>. On <code>mtcars</code> the two answers differ by
+8.6% at HC2 and 18.5% at HC3, which is worth knowing if you are
+reconciling estimatr against an older script. The practical argument for
+the projection is the one Belsley, Kuh and Welsch gave: it lies in [0,
+1] by construction, so <code>1 - h</code> is never negative and HC2 is
+always defined. <code>diag(H*)</code> carries no such bound. It is
+already negative for one observation of <code>mtcars</code>, and with a
+weak first stage it routinely exceeds 1, at which point the correction
+has no square root and the standard errors are <code>NaN</code>.</p>
+<p>Stata declines the question entirely: <code>ivregress</code> accepts
+<code>unadjusted</code>, <code>robust</code>, <code>cluster</code>,
+<code>bootstrap</code>, <code>jackknife</code> and <code>hac</code>, and
+refuses <code>vce(hc2)</code> and <code>vce(hc3)</code> outright. We
+confirmed that on Stata 17, which returns error 198 for every such
+request.</p>
+<p><strong>What none of this covers.</strong> Every number quoted here
+is from one machine, and a local check cannot see the cross-platform
+floor: the first CI run after the comparison fixture was frozen failed
+eleven assertions on Ubuntu and Windows and none on macOS, where the
+fixture had been recorded, and every difference was too small to print.
+Recorded comparisons therefore run at 1e-9, set from the worst case in
+the fixture rather than by taste. The multi-arm Horvitz-Thompson
+contrast has no reference implementation anywhere, since 1.x refuses the
+case outright, so it is ours to defend rather than something checked
+against a second opinion; see <a href="#current-status">Current
+status</a>.</p>
+</div>
+<div id="the-estimatr-issue-list" class="section level2">
+<h2>The estimatr issue list</h2>
+<p>All 71 issues open on <code>DeclareDesign/estimatr</code> at the time
+of the rewrite were run against both versions, one reproducer at a time.
+Where they landed:</p>
+<table>
+<thead>
+<tr class="header">
+<th>status</th>
+<th align="right">n</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Fixed in 2.0</td>
+<td align="right">26</td>
+</tr>
+<tr class="even">
+<td>Feature requests and discussions, unchanged</td>
+<td align="right">23</td>
+</tr>
+<tr class="odd">
+<td>Out of scope by design, or not actionable</td>
+<td align="right">7</td>
+</tr>
+<tr class="even">
+<td>Not reproducible without the reporter’s data</td>
+<td align="right">6</td>
+</tr>
+<tr class="odd">
+<td>Superseded by the rewrite</td>
+<td align="right">5</td>
+</tr>
+<tr class="even">
+<td>Still open, real work</td>
+<td align="right">4</td>
+</tr>
+</tbody>
+</table>
+<p>The fixes worth naming. Blocked designs whose blocks are not all the
+same shape (#336) now use the Pashley and Miratrix (2021) estimators,
+where 1.x either errors or applies the matched-pairs estimator to every
+block; this is the largest single addition. <code>residuals()</code>
+returns something (#345). Rank detection matches <code>lm()</code>, so a
+constant regressor comes back as NA rather than as a coefficient of 1e11
+(#351, #395). <code>predict()</code> works with fixed effects, with
+factors, and with no <code>newdata</code> (#403, #404).
+<code>lh_robust()</code> uses cluster-adjusted degrees of freedom and
+returns a joint test (#405, #320, #390). Dropped collinear terms are
+named rather than silently returned as NA (#411). <code>augment()</code>
+exists, which opens the broom-aware packages downstream (#377).
+Multi-arm Horvitz-Thompson works at all (#183).</p>
+<p>The four still open are honest holdouts. Two of them, #412 and #337,
+asked whether <code>se_type = &quot;stata&quot;</code> reproduces Stata’s
+clustered standard errors under fixed effects; the one-way case is
+settled and pinned in <code>test_vs_stata.R</code> against a restored
+2019 <code>areg</code> fixture, which agrees to Stata’s print precision.
+#289 needs the reporter to say what remains after the clustered case was
+fixed. #123 is a running catalogue of S3 methods <code>lm</code> has:
+<code>residuals</code> and <code>variable.names</code> are now present,
+<code>anova</code> and <code>simulate</code> are not.</p>
+<p>One defect turned up that has no issue behind it, and it is worth
+knowing if you run block-clustered designs. A block holding a single
+treated or single control <strong>cluster</strong> has no estimable
+within-block variance, and both versions returned one anyway. Exhaustive
+enumeration puts the estimate at 0.12 to 0.25 of the truth, depending on
+the block’s size, for 88% coverage of a nominal 95% interval. 2.0
+refuses those designs and names the offending blocks. Matched-pair
+clustered designs are unaffected, since their variance comes from across
+blocks rather than within them.</p>
+</div>
+<div id="current-status" class="section level2">
+<h2>Current status</h2>
+<p>The test suite is 5,906 assertions with none failing,
+<code>R CMD check --as-cran</code> gives 0 errors, 0 warnings and 1 NOTE
+for the maintainer change, and the numerical comparisons against 1.0.6
+run across 50 seeds per design type for every Horvitz-Thompson design
+family.</p>
+<p>What follows is the list of places where 2.0 deliberately departs
+from 1.x: a different number, or a refusal where 1.x answered. In each
+one the 1.x behaviour is wrong, and every item was reproduced by running
+an installed 1.0.6 rather than read off this implementation’s own code.
+If you have results from 1.x, these are the calls worth re-running.
+Nothing else in this release changes an answer.</p>
+<ol style="list-style-type: decimal">
+<li><p><strong><code>lh_robust()</code> used residual degrees of freedom
+with clustered models.</strong> With n = 100 and 10 clusters,
+<code>lh_robust()</code> tested hypotheses against 97 degrees of freedom
+rather than the cluster-adjusted 9, producing confidence intervals far
+too narrow and inconsistent with the <code>lm_robust()</code> fit it was
+built from. 2.0 looks up the per-coefficient degrees of freedom, and
+under CR2 gives each hypothesis its own Satterthwaite degrees of
+freedom, as <code>clubSandwich::linear_contrast()</code> does. (Issue
+#405.)</p></li>
+<li><p><strong><code>lh_robust()</code> reported no joint test.</strong>
+2.0 returns a <code>joint_hypothesis</code> element with a Wald F
+statistic on the same cluster-adjusted degrees of freedom. (Issue
+#320.)</p></li>
+<li><p><strong><code>iv_robust(diagnostics = TRUE)</code> returned a
+first-stage F test with no p-value</strong>, and computed the Wu-Hausman
+numerator degrees of freedom from the column count of the first-stage
+residual matrix, which overcounts by one because the intercept residuals
+are collinear and get dropped. 2.0 uses the actual rank
+increase.</p></li>
+<li><p><strong>Ordered factors could not be used as clusters.</strong>
+<code>class(x) %in% c(&quot;factor&quot;, &quot;integer&quot;)</code> returns a length-2
+logical for an ordered factor, which <code>if()</code> rejects. (Issue
+#421.)</p></li>
+<li><p><strong>A formula stored in a variable could not be passed to
+<code>fixed_effects</code>.</strong> The quosure captured the variable
+name rather than the formula. (Issue #348.)</p></li>
+<li><p><strong><code>lm_robust(y ~ 1, fixed_effects = ~ block)</code>
+crashed</strong> after accumulating 50 convergence warnings on a
+zero-column design matrix. 2.0 returns a well-formed intercept-only
+result with the correct residual degrees of freedom. (Issue
+#303.)</p></li>
+<li><p><strong>Residuals were not returned at all.</strong>
+<code>residuals(fit)</code> was <code>NULL</code> for every estimator,
+though <code>fitted.values</code> was present. 2.0 returns residuals on
+the scale of the data, in the original row order for clustered fits, and
+structural rather than first-stage residuals for
+<code>iv_robust()</code>. (Issue #345.)</p>
+<div class="sourceCode" id="cb16"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb16-1"><a href="#cb16-1" tabindex="-1"></a>fit <span class="ot">&lt;-</span> <span class="fu">lm_robust</span>(y <span class="sc">~</span> z <span class="sc">+</span> x, <span class="at">data =</span> dat)</span>
+<span id="cb16-2"><a href="#cb16-2" tabindex="-1"></a><span class="fu">head</span>(<span class="fu">round</span>(<span class="fu">residuals</span>(fit), <span class="dv">4</span>))</span>
+<span id="cb16-3"><a href="#cb16-3" tabindex="-1"></a><span class="co">#&gt; [1] -1.3919  0.5352  0.1360 -0.8539 -0.4197 -1.4462</span></span>
+<span id="cb16-4"><a href="#cb16-4" tabindex="-1"></a><span class="fu">all.equal</span>(<span class="fu">residuals</span>(fit) <span class="sc">+</span> <span class="fu">fitted</span>(fit), dat<span class="sc">$</span>y, <span class="at">check.attributes =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb16-5"><a href="#cb16-5" tabindex="-1"></a><span class="co">#&gt; [1] TRUE</span></span></code></pre></div></li>
+<li><p><strong>A collinear regressor was dropped silently.</strong> The
+dropped term comes back as an NA coefficient with no warning, which is
+what made an <code>lm()</code> user open the issue after finding
+coefficients that disagreed between the two functions. 2.0 warns and
+names the terms it dropped. (Issue #411.)</p>
+<div class="sourceCode" id="cb17"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb17-1"><a href="#cb17-1" tabindex="-1"></a>dat<span class="sc">$</span>x_copy <span class="ot">&lt;-</span> dat<span class="sc">$</span>x</span>
+<span id="cb17-2"><a href="#cb17-2" tabindex="-1"></a>fit <span class="ot">&lt;-</span> <span class="fu">lm_robust</span>(y <span class="sc">~</span> x <span class="sc">+</span> x_copy, <span class="at">data =</span> dat)</span>
+<span id="cb17-3"><a href="#cb17-3" tabindex="-1"></a><span class="co">#&gt; Warning in lm_return(return_list, model_data = model_data, formula = formula):</span></span>
+<span id="cb17-4"><a href="#cb17-4" tabindex="-1"></a><span class="co">#&gt; Some coefficients are collinear with other regressors and were dropped, and are</span></span>
+<span id="cb17-5"><a href="#cb17-5" tabindex="-1"></a><span class="co">#&gt; returned as NA: x_copy.</span></span></code></pre></div></li>
+<li><p><strong>A joint hypothesis test errored.</strong>
+<code>lh_robust(Y ~ X1 + X2 + X3, linear_hypothesis = c(&quot;X1&quot;, &quot;X2&quot;))</code>
+should return one joint test; 1.x replies that it “implements tests for
+hypotheses involving linear combinations of variables but not joint
+hypotheses.” The <code>joint_hypothesis</code> element above covers it.
+(Issue #390.)</p></li>
+<li><p><strong>An all-<code>NA</code> outcome errored when
+<code>weights</code> were given</strong>, though the same model without
+weights returned an NA coefficient. The asymmetry bites when one model
+is fitted across many subgroups and one subgroup has no observed
+outcome. (Issue #370.)</p></li>
+<li><p><strong>HC3 returned a silently inflated standard error, and HC2
+returned <code>NaN</code>, on a near-saturated design.</strong> A hat
+value is a projection diagonal and cannot exceed 1, but rounding puts it
+marginally above on designs close to saturation. On
+<code>Y ~ Z * factor(x)</code> with 25 levels of <code>x</code> in 40
+rows, 1.x gives <code>se(Z) = 39.5</code> against a classical standard
+error of <code>1.42</code>, with no warning, and roughly 39.5 on nearly
+every other coefficient. HC2 gives <code>NaN</code> throughout, because
+<code>sqrt()</code> of the resulting negative term poisons the whole
+variance matrix however small it is. The direction is upward, so what it
+costs is a finding rather than a false one, but saturated specifications
+and treatment-by-stratum interactions reach it easily. 2.0 drops those
+observations from the variance and warns with a count.</p></li>
+<li><p><strong><code>horvitz_thompson()</code> left the unidentifiable
+pairs out of a custom design’s variance.</strong> With a
+<code>permutation_matrix</code> declaration, two units that can never
+appear together contribute a term no design of that shape identifies.
+1.x dropped those terms. Enumerating all ten assignments of a 5-cluster,
+m = 2 design, 1.x’s mean estimated variance is 0.838 of the true
+sampling variance, and it returns <code>NA</code> on one of the ten. The
+direction here is downward: intervals too narrow. 2.0 bounds those terms
+by Young’s inequality instead <span class="citation">(<a href="#ref-aronowsamii2013">Aronow and Samii 2013</a>)</span>, so the
+standard error is larger on purpose.</p></li>
+<li><p><strong><code>lm_robust()</code> counted zero-weight rows as
+observations.</strong> <code>nobs</code> and <code>df.residual</code>
+included rows whose weight is 0, so <code>classical</code> standard
+errors came back too small by an amount that grows with the share
+zeroed: 2.6% at 5% of rows, 13.5% at 25%, 29.6% at 50%.
+<code>HC0</code>, <code>HC2</code> and <code>HC3</code> are untouched to
+within 0.1%, so the default was mostly safe; <code>classical</code>,
+<code>HC1</code> and <code>stata</code> were not. Trimming an
+inverse-probability weight to zero is the usual way in. 2.0 counts them
+the way <code>lm()</code> does, and the rows still appear in
+<code>residuals</code> and <code>fitted.values</code>.</p></li>
+<li><p><strong>A <code>clusters</code> variable with one level gave CR2
+standard errors of about <code>1.5e-17</code></strong>, silently. CR2’s
+degrees of freedom are Satterthwaite, so the <code>J - 1 = 0</code>
+guard that stops the other cluster-robust estimators never fired. One
+level usually means a cluster variable collapsed upstream, which turns a
+data-handling mistake into an apparently infinitely precise estimate.
+2.0 errors.</p></li>
+<li><p><strong><code>offset()</code> in a formula was silently
+ignored</strong>, so the coefficient was the one from the model without
+the term: <code>0.904333</code> where the offset model gives
+<code>0.953607</code>. 2.0 errors and names the rewrite,
+<code>y - &lt;offset&gt; ~ x</code>.</p></li>
+<li><p><strong><code>glance()</code> reported the first coefficient’s
+degrees of freedom in a column named <code>df.residual</code>.</strong>
+Under CR2 that is Satterthwaite: <code>4.83</code> on a fit whose
+residual degrees of freedom are 98. No estimate moves; a reported table
+is wrong.</p></li>
+<li><p><strong>A clustered <code>iv_robust()</code> fit reported an
+overidentification test that ignored the clustering.</strong> With
+<code>diagnostics = TRUE</code> and <code>clusters</code>, 1.x returned
+the heteroskedasticity-robust score statistic, the number the same model
+gives unclustered. Where the instruments and the errors both vary by
+cluster, that statistic is too large: in 1,000 draws of 50 clusters of
+10 with valid instruments, it rejected at the 5% level 36.1% of the
+time. The direction is toward rejection, so valid instruments were
+declared invalid. 2.0 sums the score’s variance within clusters, which
+rejects 4.0% of the time on the same draws.</p></li>
+<li><p><strong>A weighted over-identified <code>iv_robust()</code> fit
+returned <code>NA</code> for the overidentification test without saying
+why.</strong> 2.0 computes it: under <code>se_type = &quot;classical&quot;</code>
+as Sargan’s statistic on the weighted model, valid when the classical
+weighted standard errors are, and under a robust <code>se_type</code> as
+Wooldridge’s score test on the weighted score’s HC0 or CR0 sandwich, the
+form Stata computes too, valid when the robust ones are.</p></li>
+<li><p><strong><code>emmeans::emmeans()</code> on an
+<code>lm_robust</code> fit failed unless emmeans was attached.</strong>
+An error rather than a wrong number.</p></li>
+</ol>
+<p><strong>Still open.</strong> HAC (Newey-West) and CR3 standard errors
+are not implemented, and neither is <code>se_type = &quot;constant&quot;</code>
+for Horvitz-Thompson. The multi-arm Horvitz-Thompson contrast is ours to
+defend rather than a port: 1.x refuses the case outright, so there is no
+reference implementation to check against. It is conservative in every
+design simulated so far, with the estimated standard error running 1.08
+to 1.32 times the true sampling standard deviation, but nobody has
+published the bound for a two-of-K contrast.</p>
+</div>
+<div id="references" class="section level1 unnumbered">
+<h1 class="unnumbered">References</h1>
+<div id="refs" class="references csl-bib-body hanging-indent">
+<div id="ref-aronowsamii2013" class="csl-entry">
+Aronow, Peter M., and Cyrus Samii. 2013. <span>“Conservative Variance
+Estimation for Sampling Designs with Zero Pairwise Inclusion
+Probabilities.”</span> <em>Survey Methodology</em> 39 (1): 231–41.
+</div>
+<div id="ref-belsleykuhwelsch1980" class="csl-entry">
+Belsley, David A., Edwin Kuh, and Roy E. Welsch. 1980. <em>Regression
+Diagnostics: Identifying Influential Data and Sources of
+Collinearity</em>. John Wiley &amp; Sons. <a href="https://doi.org/10.1002/0471725153">https://doi.org/10.1002/0471725153</a>.
+</div>
+<div id="ref-foxkleiberzeileis2026" class="csl-entry">
+Fox, John, Christian Kleiber, and Achim Zeileis. 2026. <em>Ivreg:
+Instrumental-Variables Regression by 2SLS, 2SM, or 2SMM, with
+Diagnostics</em>. <a href="https://CRAN.R-project.org/package=ivreg">https://CRAN.R-project.org/package=ivreg</a>.
+</div>
+<div id="ref-pashleymiratrix2021" class="csl-entry">
+Pashley, Nicole E., and Luke W. Miratrix. 2021. <span>“Insights on
+Variance Estimation for Blocked and Matched Pairs Designs.”</span>
+<em>Journal of Educational and Behavioral Statistics</em> 46 (3):
+271–96. <a href="https://doi.org/10.3102/1076998620946272">https://doi.org/10.3102/1076998620946272</a>.
+</div>
+</div>
+</div>
+
+
+
+<!-- code folding -->
+
+
+<!-- dynamically load mathjax for compatibility with self-contained -->
+<script>
+  (function () {
+    var script = document.createElement("script");
+    script.type = "text/javascript";
+    script.src  = "https://mathjax.rstudio.com/latest/MathJax.js?config=TeX-AMS-MML_HTMLorMML";
+    document.getElementsByTagName("head")[0].appendChild(script);
+  })();
+</script>
+
+</body>
+</html>

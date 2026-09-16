@@ -1,0 +1,1093 @@
+<!DOCTYPE html>
+
+<html>
+
+<head>
+
+<meta charset="utf-8" />
+<meta name="generator" content="pandoc" />
+<meta http-equiv="X-UA-Compatible" content="IE=EDGE" />
+
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+
+
+
+<title>Getting started with estimatr</title>
+
+<script>// Pandoc 2.9 adds attributes on both header and div. We remove the former (to
+// be compatible with the behavior of Pandoc < 2.8).
+document.addEventListener('DOMContentLoaded', function(e) {
+  var hs = document.querySelectorAll("div.section[class*='level'] > :first-child");
+  var i, h, a;
+  for (i = 0; i < hs.length; i++) {
+    h = hs[i];
+    if (!/^h[1-6]$/i.test(h.tagName)) continue;  // it should be a header h1-h6
+    a = h.attributes;
+    while (a.length > 0) h.removeAttribute(a[0].name);
+  }
+});
+</script>
+
+<style type="text/css">
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+span.underline{text-decoration: underline;}
+div.column{display: inline-block; vertical-align: top; width: 50%;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+</style>
+
+
+
+<style type="text/css">
+code {
+white-space: pre;
+}
+.sourceCode {
+overflow: visible;
+}
+</style>
+<style type="text/css" data-origin="pandoc">
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+{ counter-reset: source-line 0; }
+pre.numberSource code > span
+{ position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+{ content: counter(source-line);
+position: relative; left: -1em; text-align: right; vertical-align: baseline;
+border: none; display: inline-block;
+-webkit-touch-callout: none; -webkit-user-select: none;
+-khtml-user-select: none; -moz-user-select: none;
+-ms-user-select: none; user-select: none;
+padding: 0 4px; width: 4em;
+color: #aaaaaa;
+}
+pre.numberSource { margin-left: 3em; border-left: 1px solid #aaaaaa; padding-left: 4px; }
+div.sourceCode
+{ }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+code span.al { color: #ff0000; font-weight: bold; } 
+code span.an { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.at { color: #7d9029; } 
+code span.bn { color: #40a070; } 
+code span.bu { color: #008000; } 
+code span.cf { color: #007020; font-weight: bold; } 
+code span.ch { color: #4070a0; } 
+code span.cn { color: #880000; } 
+code span.co { color: #60a0b0; font-style: italic; } 
+code span.cv { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.do { color: #ba2121; font-style: italic; } 
+code span.dt { color: #902000; } 
+code span.dv { color: #40a070; } 
+code span.er { color: #ff0000; font-weight: bold; } 
+code span.ex { } 
+code span.fl { color: #40a070; } 
+code span.fu { color: #06287e; } 
+code span.im { color: #008000; font-weight: bold; } 
+code span.in { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.kw { color: #007020; font-weight: bold; } 
+code span.op { color: #666666; } 
+code span.ot { color: #007020; } 
+code span.pp { color: #bc7a00; } 
+code span.sc { color: #4070a0; } 
+code span.ss { color: #bb6688; } 
+code span.st { color: #4070a0; } 
+code span.va { color: #19177c; } 
+code span.vs { color: #4070a0; } 
+code span.wa { color: #60a0b0; font-weight: bold; font-style: italic; } 
+</style>
+<script>
+// apply pandoc div.sourceCode style to pre.sourceCode instead
+(function() {
+  var sheets = document.styleSheets;
+  for (var i = 0; i < sheets.length; i++) {
+    if (sheets[i].ownerNode.dataset["origin"] !== "pandoc") continue;
+    try { var rules = sheets[i].cssRules; } catch (e) { continue; }
+    var j = 0;
+    while (j < rules.length) {
+      var rule = rules[j];
+      // check if there is a div.sourceCode rule
+      if (rule.type !== rule.STYLE_RULE || rule.selectorText !== "div.sourceCode") {
+        j++;
+        continue;
+      }
+      var style = rule.style.cssText;
+      // check if color or background-color is set
+      if (rule.style.color === '' && rule.style.backgroundColor === '') {
+        j++;
+        continue;
+      }
+      // replace div.sourceCode by a pre.sourceCode rule
+      sheets[i].deleteRule(j);
+      sheets[i].insertRule('pre.sourceCode{' + style + '}', j);
+    }
+  }
+})();
+</script>
+
+
+
+<style type="text/css">
+
+div.csl-bib-body { }
+div.csl-entry {
+clear: both;
+}
+.hanging div.csl-entry {
+margin-left:2em;
+text-indent:-2em;
+}
+div.csl-left-margin {
+min-width:2em;
+float:left;
+}
+div.csl-right-inline {
+margin-left:2em;
+padding-left:1em;
+}
+div.csl-indent {
+margin-left: 2em;
+}
+</style>
+
+<style type="text/css">body {
+background-color: #fff;
+margin: 1em auto;
+max-width: 700px;
+overflow: visible;
+padding-left: 2em;
+padding-right: 2em;
+font-family: "Open Sans", "Helvetica Neue", Helvetica, Arial, sans-serif;
+font-size: 14px;
+line-height: 1.35;
+}
+#TOC {
+clear: both;
+margin: 0 0 10px 10px;
+padding: 4px;
+width: 400px;
+border: 1px solid #CCCCCC;
+border-radius: 5px;
+background-color: #f6f6f6;
+font-size: 13px;
+line-height: 1.3;
+}
+#TOC .toctitle {
+font-weight: bold;
+font-size: 15px;
+margin-left: 5px;
+}
+#TOC ul {
+padding-left: 40px;
+margin-left: -1.5em;
+margin-top: 5px;
+margin-bottom: 5px;
+}
+#TOC ul ul {
+margin-left: -2em;
+}
+#TOC li {
+line-height: 16px;
+}
+table {
+margin: 1em auto;
+border-width: 1px;
+border-color: #DDDDDD;
+border-style: outset;
+border-collapse: collapse;
+}
+table th {
+border-width: 2px;
+padding: 5px;
+border-style: inset;
+}
+table td {
+border-width: 1px;
+border-style: inset;
+line-height: 18px;
+padding: 5px 5px;
+}
+table, table th, table td {
+border-left-style: none;
+border-right-style: none;
+}
+table thead, table tr.even {
+background-color: #f7f7f7;
+}
+p {
+margin: 0.5em 0;
+}
+blockquote {
+background-color: #f6f6f6;
+padding: 0.25em 0.75em;
+}
+hr {
+border-style: solid;
+border: none;
+border-top: 1px solid #777;
+margin: 28px 0;
+}
+dl {
+margin-left: 0;
+}
+dl dd {
+margin-bottom: 13px;
+margin-left: 13px;
+}
+dl dt {
+font-weight: bold;
+}
+ul {
+margin-top: 0;
+}
+ul li {
+list-style: circle outside;
+}
+ul ul {
+margin-bottom: 0;
+}
+pre, code {
+background-color: #f7f7f7;
+border-radius: 3px;
+color: #333;
+white-space: pre-wrap; 
+}
+pre {
+border-radius: 3px;
+margin: 5px 0px 10px 0px;
+padding: 10px;
+}
+pre:not([class]) {
+background-color: #f7f7f7;
+}
+code {
+font-family: Consolas, Monaco, 'Courier New', monospace;
+font-size: 85%;
+}
+p > code, li > code {
+padding: 2px 0px;
+}
+div.figure {
+text-align: center;
+}
+img {
+background-color: #FFFFFF;
+padding: 2px;
+border: 1px solid #DDDDDD;
+border-radius: 3px;
+border: 1px solid #CCCCCC;
+margin: 0 5px;
+}
+h1 {
+margin-top: 0;
+font-size: 35px;
+line-height: 40px;
+}
+h2 {
+border-bottom: 4px solid #f7f7f7;
+padding-top: 10px;
+padding-bottom: 2px;
+font-size: 145%;
+}
+h3 {
+border-bottom: 2px solid #f7f7f7;
+padding-top: 10px;
+font-size: 120%;
+}
+h4 {
+border-bottom: 1px solid #f7f7f7;
+margin-left: 8px;
+font-size: 105%;
+}
+h5, h6 {
+border-bottom: 1px solid #ccc;
+font-size: 105%;
+}
+a {
+color: #0033dd;
+text-decoration: none;
+}
+a:hover {
+color: #6666ff; }
+a:visited {
+color: #800080; }
+a:visited:hover {
+color: #BB00BB; }
+a[href^="http:"] {
+text-decoration: underline; }
+a[href^="https:"] {
+text-decoration: underline; }
+
+code > span.kw { color: #555; font-weight: bold; } 
+code > span.dt { color: #902000; } 
+code > span.dv { color: #40a070; } 
+code > span.bn { color: #d14; } 
+code > span.fl { color: #d14; } 
+code > span.ch { color: #d14; } 
+code > span.st { color: #d14; } 
+code > span.co { color: #888888; font-style: italic; } 
+code > span.ot { color: #007020; } 
+code > span.al { color: #ff0000; font-weight: bold; } 
+code > span.fu { color: #900; font-weight: bold; } 
+code > span.er { color: #a61717; background-color: #e3d2d2; } 
+</style>
+
+
+
+
+</head>
+
+<body>
+
+
+
+
+<h1 class="title toc-ignore">Getting started with estimatr</h1>
+
+
+
+<p>estimatr provides a small set of estimators for design-based
+inference, with the variance estimators and degrees-of-freedom
+corrections that social scientists actually use, and it fits them
+quickly. Base R and most packages default to classical standard errors,
+which are rarely if ever justified by the research design; getting
+robust or cluster-robust standard errors usually means fitting a model
+in one package and correcting it in another. Here the correction is an
+argument directly in the estimation function.</p>
+<p>The package supports six estimators:</p>
+<table>
+<colgroup>
+<col width="50%" />
+<col width="50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>function</th>
+<th>what it estimates</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>lm_robust()</code></td>
+<td>linear regression with heteroskedasticity-robust or cluster-robust
+standard errors</td>
+</tr>
+<tr class="even">
+<td><code>lm_lin()</code></td>
+<td>a treatment effect adjusted for pre-treatment covariates, following
+<span class="citation">Lin (<a href="#ref-lin2013">2013</a>)</span></td>
+</tr>
+<tr class="odd">
+<td><code>iv_robust()</code></td>
+<td>two-stage least squares</td>
+</tr>
+<tr class="even">
+<td><code>difference_in_means()</code></td>
+<td>a difference in means, with the variance that matches the
+randomization</td>
+</tr>
+<tr class="odd">
+<td><code>horvitz_thompson()</code></td>
+<td>an average treatment effect by inverse probability weighting</td>
+</tr>
+<tr class="even">
+<td><code>lh_robust()</code></td>
+<td>a linear combination of coefficients, or several tested jointly</td>
+</tr>
+</tbody>
+</table>
+<p>This vignette shows each of them on one running example.
+<code>vignette(&quot;mathematical-notes&quot;)</code> gives the definitions and
+the citations; <code>vignette(&quot;estimatr2.0&quot;)</code> is for readers
+coming from estimatr 1.x, and lists what changed.</p>
+<div id="the-example-data" class="section level2">
+<h2>The example data</h2>
+<p>One hundred units in twenty clusters of five, with a pre-treatment
+covariate <code>X</code>, a sampling weight <code>W</code>, ten blocks
+formed from <code>X</code>, and two potential outcomes. The same
+experiment gets run three ways (complete, clustered, and blocked random
+assignment), and a fourth time with noncompliance for
+<code>iv_robust()</code>. Each assignment is made in the section that
+uses it. The assignments come from randomizr, whose declarations
+<code>horvitz_thompson()</code> reads later on.</p>
+<div class="sourceCode" id="cb1"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" tabindex="-1"></a><span class="fu">library</span>(estimatr)</span>
+<span id="cb1-2"><a href="#cb1-2" tabindex="-1"></a><span class="fu">library</span>(randomizr)</span>
+<span id="cb1-3"><a href="#cb1-3" tabindex="-1"></a><span class="fu">library</span>(dplyr)</span></code></pre></div>
+<div class="sourceCode" id="cb2"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb2-1"><a href="#cb2-1" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">343</span>)</span>
+<span id="cb2-2"><a href="#cb2-2" tabindex="-1"></a>N <span class="ot">&lt;-</span> <span class="dv">100</span></span>
+<span id="cb2-3"><a href="#cb2-3" tabindex="-1"></a></span>
+<span id="cb2-4"><a href="#cb2-4" tabindex="-1"></a>dat <span class="ot">&lt;-</span> <span class="fu">tibble</span>(</span>
+<span id="cb2-5"><a href="#cb2-5" tabindex="-1"></a>  <span class="at">X =</span> <span class="fu">runif</span>(N),</span>
+<span id="cb2-6"><a href="#cb2-6" tabindex="-1"></a>  <span class="at">cluster =</span> <span class="fu">rep</span>(letters[<span class="dv">1</span><span class="sc">:</span><span class="dv">20</span>], <span class="at">each =</span> <span class="dv">5</span>),</span>
+<span id="cb2-7"><a href="#cb2-7" tabindex="-1"></a>  <span class="at">block =</span> <span class="fu">cut</span>(X, <span class="at">breaks =</span> <span class="fu">quantile</span>(X, <span class="fu">seq</span>(<span class="dv">0</span>, <span class="dv">1</span>, <span class="fl">0.1</span>)), <span class="at">labels =</span> <span class="cn">FALSE</span>, <span class="at">include.lowest =</span> <span class="cn">TRUE</span>),</span>
+<span id="cb2-8"><a href="#cb2-8" tabindex="-1"></a>  <span class="at">W =</span> <span class="fu">runif</span>(N, <span class="fl">0.5</span>, <span class="fl">1.5</span>), <span class="co"># sampling weights, used further down</span></span>
+<span id="cb2-9"><a href="#cb2-9" tabindex="-1"></a>  <span class="at">Y_Z_0 =</span> <span class="fu">rnorm</span>(N, <span class="at">mean =</span> X) <span class="sc">+</span> <span class="fu">rep</span>(<span class="fu">rnorm</span>(<span class="dv">20</span>, <span class="at">sd =</span> <span class="fl">0.5</span>), <span class="at">each =</span> <span class="dv">5</span>), <span class="co"># control potential outcome, with a shock shared within each cluster</span></span>
+<span id="cb2-10"><a href="#cb2-10" tabindex="-1"></a>  <span class="at">Y_Z_1 =</span> Y_Z_0 <span class="sc">+</span> <span class="fl">0.35</span> <span class="co"># treatment potential outcome (constant effects)</span></span>
+<span id="cb2-11"><a href="#cb2-11" tabindex="-1"></a>)</span>
+<span id="cb2-12"><a href="#cb2-12" tabindex="-1"></a></span>
+<span id="cb2-13"><a href="#cb2-13" tabindex="-1"></a><span class="fu">print</span>(dat, <span class="at">n =</span> <span class="dv">5</span>)</span>
+<span id="cb2-14"><a href="#cb2-14" tabindex="-1"></a><span class="co">#&gt; # A tibble: 100 × 6</span></span>
+<span id="cb2-15"><a href="#cb2-15" tabindex="-1"></a><span class="co">#&gt;        X cluster block     W  Y_Z_0  Y_Z_1</span></span>
+<span id="cb2-16"><a href="#cb2-16" tabindex="-1"></a><span class="co">#&gt;    &lt;dbl&gt; &lt;chr&gt;   &lt;int&gt; &lt;dbl&gt;  &lt;dbl&gt;  &lt;dbl&gt;</span></span>
+<span id="cb2-17"><a href="#cb2-17" tabindex="-1"></a><span class="co">#&gt; 1 0.0812 a           1 0.669 -0.690 -0.340</span></span>
+<span id="cb2-18"><a href="#cb2-18" tabindex="-1"></a><span class="co">#&gt; 2 0.467  a           5 1.44   0.415  0.765</span></span>
+<span id="cb2-19"><a href="#cb2-19" tabindex="-1"></a><span class="co">#&gt; 3 0.700  a           7 1.44  -0.858 -0.508</span></span>
+<span id="cb2-20"><a href="#cb2-20" tabindex="-1"></a><span class="co">#&gt; 4 0.799  a           9 1.12  -0.774 -0.424</span></span>
+<span id="cb2-21"><a href="#cb2-21" tabindex="-1"></a><span class="co">#&gt; 5 0.557  a           6 0.917  1.78   2.13 </span></span>
+<span id="cb2-22"><a href="#cb2-22" tabindex="-1"></a><span class="co">#&gt; # ℹ 95 more rows</span></span></code></pre></div>
+</div>
+<div id="lm_robust" class="section level2">
+<h2><code>lm_robust()</code></h2>
+<p>Usage follows <code>lm()</code>. The difference is the default
+standard error: HC2 rather than classical. Start with complete random
+assignment of half the units, and reveal the potential outcome that
+corresponds to each unit’s assignment.</p>
+<div class="sourceCode" id="cb3"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb3-1"><a href="#cb3-1" tabindex="-1"></a>dat <span class="ot">&lt;-</span> dat <span class="sc">|&gt;</span></span>
+<span id="cb3-2"><a href="#cb3-2" tabindex="-1"></a>  <span class="fu">mutate</span>(</span>
+<span id="cb3-3"><a href="#cb3-3" tabindex="-1"></a>    <span class="at">Z =</span> <span class="fu">complete_ra</span>(N, <span class="at">m =</span> N <span class="sc">/</span> <span class="dv">2</span>),</span>
+<span id="cb3-4"><a href="#cb3-4" tabindex="-1"></a>    <span class="at">Y =</span> <span class="fu">if_else</span>(Z <span class="sc">==</span> <span class="dv">1</span>, Y_Z_1, Y_Z_0)</span>
+<span id="cb3-5"><a href="#cb3-5" tabindex="-1"></a>  )</span>
+<span id="cb3-6"><a href="#cb3-6" tabindex="-1"></a></span>
+<span id="cb3-7"><a href="#cb3-7" tabindex="-1"></a>fit <span class="ot">&lt;-</span> <span class="fu">lm_robust</span>(Y <span class="sc">~</span> Z <span class="sc">+</span> X, <span class="at">data =</span> dat)</span>
+<span id="cb3-8"><a href="#cb3-8" tabindex="-1"></a>fit</span>
+<span id="cb3-9"><a href="#cb3-9" tabindex="-1"></a><span class="co">#&gt;             Estimate Std. Error t value Pr(&gt;|t|) CI Lower CI Upper DF</span></span>
+<span id="cb3-10"><a href="#cb3-10" tabindex="-1"></a><span class="co">#&gt; (Intercept)   0.2956     0.2924   1.011   0.3146 -0.28476   0.8759 97</span></span>
+<span id="cb3-11"><a href="#cb3-11" tabindex="-1"></a><span class="co">#&gt; Z             0.2908     0.2204   1.319   0.1902 -0.14670   0.7284 97</span></span>
+<span id="cb3-12"><a href="#cb3-12" tabindex="-1"></a><span class="co">#&gt; X             0.7088     0.3732   1.899   0.0605 -0.03189   1.4496 97</span></span></code></pre></div>
+<p><code>summary()</code> adds the R-squared and the F statistic;
+<code>tidy()</code> returns the coefficient table as a tibble, which is
+usually what you want next.</p>
+<div class="sourceCode" id="cb4"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb4-1"><a href="#cb4-1" tabindex="-1"></a><span class="fu">tidy</span>(fit)</span>
+<span id="cb4-2"><a href="#cb4-2" tabindex="-1"></a><span class="co">#&gt; # A tibble: 3 × 9</span></span>
+<span id="cb4-3"><a href="#cb4-3" tabindex="-1"></a><span class="co">#&gt;   term        estimate std.error statistic p.value conf.low conf.high    df outcome</span></span>
+<span id="cb4-4"><a href="#cb4-4" tabindex="-1"></a><span class="co">#&gt;   &lt;chr&gt;          &lt;dbl&gt;     &lt;dbl&gt;     &lt;dbl&gt;   &lt;dbl&gt;    &lt;dbl&gt;     &lt;dbl&gt; &lt;dbl&gt; &lt;chr&gt;  </span></span>
+<span id="cb4-5"><a href="#cb4-5" tabindex="-1"></a><span class="co">#&gt; 1 (Intercept)    0.296     0.292      1.01  0.315   -0.285      0.876    97 Y      </span></span>
+<span id="cb4-6"><a href="#cb4-6" tabindex="-1"></a><span class="co">#&gt; 2 Z              0.291     0.220      1.32  0.190   -0.147      0.728    97 Y      </span></span>
+<span id="cb4-7"><a href="#cb4-7" tabindex="-1"></a><span class="co">#&gt; 3 X              0.709     0.373      1.90  0.0605  -0.0319     1.45     97 Y</span></span></code></pre></div>
+<div id="clustered-standard-errors" class="section level3">
+<h3>Clustered standard errors</h3>
+<p>Now assign treatment by cluster instead: ten of the twenty clusters,
+with every unit in a cluster sharing its cluster’s assignment.</p>
+<div class="sourceCode" id="cb5"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb5-1"><a href="#cb5-1" tabindex="-1"></a>dat <span class="ot">&lt;-</span> dat <span class="sc">|&gt;</span></span>
+<span id="cb5-2"><a href="#cb5-2" tabindex="-1"></a>  <span class="fu">mutate</span>(</span>
+<span id="cb5-3"><a href="#cb5-3" tabindex="-1"></a>    <span class="at">Z_cl =</span> <span class="fu">cluster_ra</span>(<span class="at">clusters =</span> cluster, <span class="at">m =</span> <span class="dv">10</span>),</span>
+<span id="cb5-4"><a href="#cb5-4" tabindex="-1"></a>    <span class="at">Y_cl =</span> <span class="fu">if_else</span>(Z_cl <span class="sc">==</span> <span class="dv">1</span>, Y_Z_1, Y_Z_0)</span>
+<span id="cb5-5"><a href="#cb5-5" tabindex="-1"></a>  )</span></code></pre></div>
+<p>Pass the name of the cluster variable. The default becomes CR2, the
+cluster analogue of HC2, using the small-sample correction of <span class="citation">Pustejovsky and Tipton (<a href="#ref-pustejovskytipton2018">2018</a>)</span>.</p>
+<div class="sourceCode" id="cb6"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb6-1"><a href="#cb6-1" tabindex="-1"></a><span class="co"># Ignoring the clustered assignment understates the standard error</span></span>
+<span id="cb6-2"><a href="#cb6-2" tabindex="-1"></a>fit_naive <span class="ot">&lt;-</span></span>
+<span id="cb6-3"><a href="#cb6-3" tabindex="-1"></a>  <span class="fu">lm_robust</span>(Y_cl <span class="sc">~</span> Z_cl <span class="sc">+</span> X, <span class="at">data =</span> dat)</span>
+<span id="cb6-4"><a href="#cb6-4" tabindex="-1"></a><span class="fu">tidy</span>(fit_naive)</span>
+<span id="cb6-5"><a href="#cb6-5" tabindex="-1"></a><span class="co">#&gt; # A tibble: 3 × 9</span></span>
+<span id="cb6-6"><a href="#cb6-6" tabindex="-1"></a><span class="co">#&gt;   term        estimate std.error statistic p.value conf.low conf.high    df outcome</span></span>
+<span id="cb6-7"><a href="#cb6-7" tabindex="-1"></a><span class="co">#&gt;   &lt;chr&gt;          &lt;dbl&gt;     &lt;dbl&gt;     &lt;dbl&gt;   &lt;dbl&gt;    &lt;dbl&gt;     &lt;dbl&gt; &lt;dbl&gt; &lt;chr&gt;  </span></span>
+<span id="cb6-8"><a href="#cb6-8" tabindex="-1"></a><span class="co">#&gt; 1 (Intercept)    0.204     0.232     0.878  0.382   -0.257      0.665    97 Y_cl   </span></span>
+<span id="cb6-9"><a href="#cb6-9" tabindex="-1"></a><span class="co">#&gt; 2 Z_cl           0.421     0.200     2.11   0.0378   0.0242     0.818    97 Y_cl   </span></span>
+<span id="cb6-10"><a href="#cb6-10" tabindex="-1"></a><span class="co">#&gt; 3 X              0.762     0.338     2.26   0.0264   0.0914     1.43     97 Y_cl</span></span>
+<span id="cb6-11"><a href="#cb6-11" tabindex="-1"></a></span>
+<span id="cb6-12"><a href="#cb6-12" tabindex="-1"></a><span class="co"># Accounting for it</span></span>
+<span id="cb6-13"><a href="#cb6-13" tabindex="-1"></a>fit_cluster_aware <span class="ot">&lt;-</span></span>
+<span id="cb6-14"><a href="#cb6-14" tabindex="-1"></a>  <span class="fu">lm_robust</span>(Y_cl <span class="sc">~</span> Z_cl <span class="sc">+</span> X, <span class="at">data =</span> dat, <span class="at">clusters =</span> cluster)</span>
+<span id="cb6-15"><a href="#cb6-15" tabindex="-1"></a><span class="fu">tidy</span>(fit_cluster_aware)</span>
+<span id="cb6-16"><a href="#cb6-16" tabindex="-1"></a><span class="co">#&gt; # A tibble: 3 × 9</span></span>
+<span id="cb6-17"><a href="#cb6-17" tabindex="-1"></a><span class="co">#&gt;   term        estimate std.error statistic p.value conf.low conf.high    df outcome</span></span>
+<span id="cb6-18"><a href="#cb6-18" tabindex="-1"></a><span class="co">#&gt;   &lt;chr&gt;          &lt;dbl&gt;     &lt;dbl&gt;     &lt;dbl&gt;   &lt;dbl&gt;    &lt;dbl&gt;     &lt;dbl&gt; &lt;dbl&gt; &lt;chr&gt;  </span></span>
+<span id="cb6-19"><a href="#cb6-19" tabindex="-1"></a><span class="co">#&gt; 1 (Intercept)    0.204     0.291     0.701  0.495   -0.421      0.829  13.8 Y_cl   </span></span>
+<span id="cb6-20"><a href="#cb6-20" tabindex="-1"></a><span class="co">#&gt; 2 Z_cl           0.421     0.226     1.87   0.0787  -0.0537     0.896  17.6 Y_cl   </span></span>
+<span id="cb6-21"><a href="#cb6-21" tabindex="-1"></a><span class="co">#&gt; 3 X              0.762     0.446     1.71   0.106   -0.182      1.71   16.2 Y_cl</span></span></code></pre></div>
+<p>Notice the degrees of freedom as well as the standard error. Under
+CR2 they are computed per coefficient by a Satterthwaite approximation,
+so they are not the residual degrees of freedom and they differ across
+the terms.</p>
+</div>
+<div id="choosing-a-different-variance-estimator" class="section level3">
+<h3>Choosing a different variance estimator</h3>
+<p>Without clusters, <code>se_type</code> takes
+<code>&quot;classical&quot;</code>, <code>&quot;HC0&quot;</code>, <code>&quot;HC1&quot;</code>,
+<code>&quot;HC2&quot;</code>, and <code>&quot;HC3&quot;</code>; with clusters,
+<code>&quot;CR0&quot;</code> and <code>&quot;CR2&quot;</code>. <code>&quot;stata&quot;</code> is
+accepted in both cases and reproduces what Stata’s <code>robust</code>
+or <code>cluster</code> option gives, which is HC1 without clusters and
+CR0 with Stata’s two small-sample corrections with them.</p>
+<div class="sourceCode" id="cb7"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb7-1"><a href="#cb7-1" tabindex="-1"></a>fit_HC2 <span class="ot">&lt;-</span> <span class="fu">lm_robust</span>(Y <span class="sc">~</span> Z <span class="sc">+</span> X, <span class="at">data =</span> dat, <span class="at">se_type =</span> <span class="st">&quot;HC2&quot;</span>)</span>
+<span id="cb7-2"><a href="#cb7-2" tabindex="-1"></a></span>
+<span id="cb7-3"><a href="#cb7-3" tabindex="-1"></a>fit_classical <span class="ot">&lt;-</span> <span class="fu">lm_robust</span>(Y <span class="sc">~</span> Z <span class="sc">+</span> X, <span class="at">data =</span> dat, <span class="at">se_type =</span> <span class="st">&quot;classical&quot;</span>)</span>
+<span id="cb7-4"><a href="#cb7-4" tabindex="-1"></a></span>
+<span id="cb7-5"><a href="#cb7-5" tabindex="-1"></a>fit_stata <span class="ot">&lt;-</span> <span class="fu">lm_robust</span>(Y <span class="sc">~</span> Z <span class="sc">+</span> X, <span class="at">data =</span> dat, <span class="at">se_type =</span> <span class="st">&quot;stata&quot;</span>)</span>
+<span id="cb7-6"><a href="#cb7-6" tabindex="-1"></a></span>
+<span id="cb7-7"><a href="#cb7-7" tabindex="-1"></a><span class="co"># The standard error on Z under each</span></span>
+<span id="cb7-8"><a href="#cb7-8" tabindex="-1"></a><span class="fu">c</span>(</span>
+<span id="cb7-9"><a href="#cb7-9" tabindex="-1"></a>  <span class="at">HC2 =</span> fit_HC2<span class="sc">$</span>std.error[[<span class="st">&quot;Z&quot;</span>]],</span>
+<span id="cb7-10"><a href="#cb7-10" tabindex="-1"></a>  <span class="at">classical =</span> fit_classical<span class="sc">$</span>std.error[[<span class="st">&quot;Z&quot;</span>]],</span>
+<span id="cb7-11"><a href="#cb7-11" tabindex="-1"></a>  <span class="at">stata =</span> fit_stata<span class="sc">$</span>std.error[[<span class="st">&quot;Z&quot;</span>]]</span>
+<span id="cb7-12"><a href="#cb7-12" tabindex="-1"></a>)</span>
+<span id="cb7-13"><a href="#cb7-13" tabindex="-1"></a><span class="co">#&gt;       HC2 classical     stata </span></span>
+<span id="cb7-14"><a href="#cb7-14" tabindex="-1"></a><span class="co">#&gt;    0.2204    0.2095    0.2202</span></span></code></pre></div>
+</div>
+<div id="fixed-effects" class="section level3">
+<h3>Fixed effects</h3>
+<p>We can demonstrate how to include fixed effects in an lm_robust call
+with a block-randomized experiment:</p>
+<div class="sourceCode" id="cb8"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb8-1"><a href="#cb8-1" tabindex="-1"></a>dat <span class="ot">&lt;-</span> dat <span class="sc">|&gt;</span></span>
+<span id="cb8-2"><a href="#cb8-2" tabindex="-1"></a>  <span class="fu">mutate</span>(</span>
+<span id="cb8-3"><a href="#cb8-3" tabindex="-1"></a>    <span class="at">Z_bl =</span> <span class="fu">block_ra</span>(<span class="at">blocks =</span> block, <span class="at">prob =</span> <span class="fl">0.5</span>),</span>
+<span id="cb8-4"><a href="#cb8-4" tabindex="-1"></a>    <span class="at">Y_bl =</span> <span class="fu">if_else</span>(Z_bl <span class="sc">==</span> <span class="dv">1</span>, Y_Z_1, Y_Z_0)</span>
+<span id="cb8-5"><a href="#cb8-5" tabindex="-1"></a>  )</span></code></pre></div>
+<p><code>fixed_effects</code> takes a right-sided formula and absorbs
+those groups rather than adding them as dummy columns. The estimates and
+standard errors are identical to writing the dummies out. Because
+<code>lm_robust</code> absorbs rather than building the dummy matrix,
+the computation is very fast, even with many fixed effects.</p>
+<div class="sourceCode" id="cb9"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb9-1"><a href="#cb9-1" tabindex="-1"></a><span class="fu">lm_robust</span>(Y_bl <span class="sc">~</span> Z_bl, <span class="at">data =</span> dat, <span class="at">fixed_effects =</span> <span class="sc">~</span> block)</span>
+<span id="cb9-2"><a href="#cb9-2" tabindex="-1"></a><span class="co">#&gt;      Estimate Std. Error t value Pr(&gt;|t|) CI Lower CI Upper DF</span></span>
+<span id="cb9-3"><a href="#cb9-3" tabindex="-1"></a><span class="co">#&gt; Z_bl   0.5869     0.2052    2.86 0.005278   0.1792   0.9947 89</span></span>
+<span id="cb9-4"><a href="#cb9-4" tabindex="-1"></a></span>
+<span id="cb9-5"><a href="#cb9-5" tabindex="-1"></a><span class="co"># The same numbers, using the slower dummy matrix way.</span></span>
+<span id="cb9-6"><a href="#cb9-6" tabindex="-1"></a><span class="fu">lm_robust</span>(Y_bl <span class="sc">~</span> Z_bl <span class="sc">+</span> <span class="fu">factor</span>(block), <span class="at">data =</span> dat)</span>
+<span id="cb9-7"><a href="#cb9-7" tabindex="-1"></a><span class="co">#&gt;                 Estimate Std. Error  t value Pr(&gt;|t|)  CI Lower CI Upper DF</span></span>
+<span id="cb9-8"><a href="#cb9-8" tabindex="-1"></a><span class="co">#&gt; (Intercept)     0.066203     0.3151 0.210077 0.834087 -0.559969   0.6924 89</span></span>
+<span id="cb9-9"><a href="#cb9-9" tabindex="-1"></a><span class="co">#&gt; Z_bl            0.586928     0.2052 2.859997 0.005278  0.179161   0.9947 89</span></span>
+<span id="cb9-10"><a href="#cb9-10" tabindex="-1"></a><span class="co">#&gt; factor(block)2  0.322272     0.3697 0.871733 0.385700 -0.412297   1.0568 89</span></span>
+<span id="cb9-11"><a href="#cb9-11" tabindex="-1"></a><span class="co">#&gt; factor(block)3  0.396278     0.4840 0.818676 0.415158 -0.565513   1.3581 89</span></span>
+<span id="cb9-12"><a href="#cb9-12" tabindex="-1"></a><span class="co">#&gt; factor(block)4  0.003426     0.4743 0.007224 0.994252 -0.938962   0.9458 89</span></span>
+<span id="cb9-13"><a href="#cb9-13" tabindex="-1"></a><span class="co">#&gt; factor(block)5  0.464038     0.4989 0.930106 0.354832 -0.527283   1.4554 89</span></span>
+<span id="cb9-14"><a href="#cb9-14" tabindex="-1"></a><span class="co">#&gt; factor(block)6  0.506161     0.4049 1.249995 0.214578 -0.298427   1.3107 89</span></span>
+<span id="cb9-15"><a href="#cb9-15" tabindex="-1"></a><span class="co">#&gt; factor(block)7  0.554212     0.4234 1.308923 0.193930 -0.287096   1.3955 89</span></span>
+<span id="cb9-16"><a href="#cb9-16" tabindex="-1"></a><span class="co">#&gt; factor(block)8  0.439560     0.3519 1.248941 0.214962 -0.259749   1.1389 89</span></span>
+<span id="cb9-17"><a href="#cb9-17" tabindex="-1"></a><span class="co">#&gt; factor(block)9  0.785039     0.4207 1.866041 0.065329 -0.050878   1.6210 89</span></span>
+<span id="cb9-18"><a href="#cb9-18" tabindex="-1"></a><span class="co">#&gt; factor(block)10 0.846151     0.4222 2.004132 0.048096  0.007242   1.6851 89</span></span></code></pre></div>
+<p>The absorbed levels are kept in the <code>felevels</code> element of
+the result. One caution: <code>fixed_effects</code> combined with
+<code>clusters</code> defaults to <code>se_type = &quot;CR0&quot;</code>, because
+CR2 is the one estimator that still has to expand the dummies, and it
+warns once per session to say so. Asking for
+<code>se_type = &quot;CR2&quot;</code> by name gets it. The full menu by case is
+in <code>?lm_robust</code>.</p>
+</div>
+<div id="weights" class="section level3">
+<h3>Weights</h3>
+<p><code>weights</code> takes a column of the data, and the fit is
+weighted least squares with the matching robust variance.</p>
+<div class="sourceCode" id="cb10"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb10-1"><a href="#cb10-1" tabindex="-1"></a>weighted_fit <span class="ot">&lt;-</span> <span class="fu">lm_robust</span>(Y <span class="sc">~</span> Z <span class="sc">+</span> X, <span class="at">data =</span> dat, <span class="at">weights =</span> W)</span>
+<span id="cb10-2"><a href="#cb10-2" tabindex="-1"></a><span class="fu">tidy</span>(weighted_fit)</span>
+<span id="cb10-3"><a href="#cb10-3" tabindex="-1"></a><span class="co">#&gt; # A tibble: 3 × 9</span></span>
+<span id="cb10-4"><a href="#cb10-4" tabindex="-1"></a><span class="co">#&gt;   term        estimate std.error statistic p.value conf.low conf.high    df outcome</span></span>
+<span id="cb10-5"><a href="#cb10-5" tabindex="-1"></a><span class="co">#&gt;   &lt;chr&gt;          &lt;dbl&gt;     &lt;dbl&gt;     &lt;dbl&gt;   &lt;dbl&gt;    &lt;dbl&gt;     &lt;dbl&gt; &lt;dbl&gt; &lt;chr&gt;  </span></span>
+<span id="cb10-6"><a href="#cb10-6" tabindex="-1"></a><span class="co">#&gt; 1 (Intercept)    0.180     0.323     0.556  0.580   -0.462      0.821    97 Y      </span></span>
+<span id="cb10-7"><a href="#cb10-7" tabindex="-1"></a><span class="co">#&gt; 2 Z              0.384     0.243     1.58   0.117   -0.0978     0.865    97 Y      </span></span>
+<span id="cb10-8"><a href="#cb10-8" tabindex="-1"></a><span class="co">#&gt; 3 X              0.824     0.401     2.06   0.0426   0.0282     1.62     97 Y</span></span></code></pre></div>
+<p>Weighted HC2 and HC3 differ from Stata’s, because the two use
+different definitions of the hat matrix.
+<code>vignette(&quot;mathematical-notes&quot;)</code> sets out the difference and
+why estimatr follows the R convention.</p>
+</div>
+</div>
+<div id="lm_lin" class="section level2">
+<h2><code>lm_lin()</code></h2>
+<p>Adjusting for pre-treatment covariates in an experimental context can
+increase precision, but <span class="citation">Freedman (<a href="#ref-freedman2008">2008</a>)</span> showed that doing it with an
+ordinary regression can bias the estimated treatment effect and can in
+some cases <em>reduce</em> precision. <span class="citation">Lin (<a href="#ref-lin2013">2013</a>)</span> proposed a fix for the precision
+problem: center every covariate, interact each with treatment, and
+regress the outcome on treatment, the centered covariates, and the
+interactions.</p>
+<p><code>lm_lin()</code> does the pre-processing for you. It takes the
+treatment in <code>formula</code> and the covariates in a right-sided
+<code>covariates</code> formula; everything else is
+<code>lm_robust()</code>’s.</p>
+<div class="sourceCode" id="cb11"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb11-1"><a href="#cb11-1" tabindex="-1"></a>lin_fit <span class="ot">&lt;-</span> <span class="fu">lm_lin</span>(Y <span class="sc">~</span> Z, <span class="at">covariates =</span> <span class="sc">~</span> X, <span class="at">data =</span> dat)</span>
+<span id="cb11-2"><a href="#cb11-2" tabindex="-1"></a><span class="fu">tidy</span>(lin_fit)</span>
+<span id="cb11-3"><a href="#cb11-3" tabindex="-1"></a><span class="co">#&gt; # A tibble: 4 × 9</span></span>
+<span id="cb11-4"><a href="#cb11-4" tabindex="-1"></a><span class="co">#&gt;   term        estimate std.error statistic  p.value conf.low conf.high    df outcome</span></span>
+<span id="cb11-5"><a href="#cb11-5" tabindex="-1"></a><span class="co">#&gt;   &lt;chr&gt;          &lt;dbl&gt;     &lt;dbl&gt;     &lt;dbl&gt;    &lt;dbl&gt;    &lt;dbl&gt;     &lt;dbl&gt; &lt;dbl&gt; &lt;chr&gt;  </span></span>
+<span id="cb11-6"><a href="#cb11-6" tabindex="-1"></a><span class="co">#&gt; 1 (Intercept)    0.642     0.172     3.72  0.000333    0.300     0.984    96 Y      </span></span>
+<span id="cb11-7"><a href="#cb11-7" tabindex="-1"></a><span class="co">#&gt; 2 Z              0.290     0.221     1.31  0.193      -0.149     0.730    96 Y      </span></span>
+<span id="cb11-8"><a href="#cb11-8" tabindex="-1"></a><span class="co">#&gt; 3 X_c            0.759     0.513     1.48  0.142      -0.259     1.78     96 Y      </span></span>
+<span id="cb11-9"><a href="#cb11-9" tabindex="-1"></a><span class="co">#&gt; 4 Z:X_c         -0.107     0.757    -0.142 0.888      -1.61      1.40     96 Y</span></span></code></pre></div>
+<p>The <code>Z</code> row is the estimate of the average treatment
+effect, since when the covariates are at their centered means of zero,
+the interaction terms drop out. The centers used are returned in
+<code>scaled_center</code>, and centering happens after any function in
+the formula is evaluated, so <code>~ log(X)</code> centers the log.</p>
+<div class="sourceCode" id="cb12"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb12-1"><a href="#cb12-1" tabindex="-1"></a>lin_fit<span class="sc">$</span>scaled_center</span>
+<span id="cb12-2"><a href="#cb12-2" tabindex="-1"></a><span class="co">#&gt;      X </span></span>
+<span id="cb12-3"><a href="#cb12-3" tabindex="-1"></a><span class="co">#&gt; 0.4943</span></span></code></pre></div>
+</div>
+<div id="iv_robust" class="section level2">
+<h2><code>iv_robust()</code></h2>
+<p>Instrumental variables estimation comes up most often in experiments
+with noncompliance. The random assignment <code>Z</code> says who was
+encouraged to take the treatment, and <code>D</code> records who
+actually took it. Here 60 percent of units are compliers, who take the
+treatment if and only if assigned; the rest never take it, whatever
+their assignment (one-sided noncompliance). Outcomes follow treatment
+receipt, not assignment.</p>
+<div class="sourceCode" id="cb13"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb13-1"><a href="#cb13-1" tabindex="-1"></a>dat <span class="ot">&lt;-</span> dat <span class="sc">|&gt;</span></span>
+<span id="cb13-2"><a href="#cb13-2" tabindex="-1"></a>  <span class="fu">mutate</span>(</span>
+<span id="cb13-3"><a href="#cb13-3" tabindex="-1"></a>    <span class="at">Y_D_0 =</span> Y_Z_0, <span class="co"># potential outcome if treatment is not received</span></span>
+<span id="cb13-4"><a href="#cb13-4" tabindex="-1"></a>    <span class="at">Y_D_1 =</span> Y_D_0 <span class="sc">+</span> <span class="fl">0.35</span>, <span class="co"># potential outcome if treatment is received</span></span>
+<span id="cb13-5"><a href="#cb13-5" tabindex="-1"></a>    <span class="at">complier =</span> <span class="fu">rbinom</span>(N, <span class="at">size =</span> <span class="dv">1</span>, <span class="at">prob =</span> <span class="fl">0.6</span>),</span>
+<span id="cb13-6"><a href="#cb13-6" tabindex="-1"></a>    <span class="at">D =</span> Z <span class="sc">*</span> complier,</span>
+<span id="cb13-7"><a href="#cb13-7" tabindex="-1"></a>    <span class="at">Y_nc =</span> <span class="fu">if_else</span>(D <span class="sc">==</span> <span class="dv">1</span>, Y_D_1, Y_D_0)</span>
+<span id="cb13-8"><a href="#cb13-8" tabindex="-1"></a>  )</span></code></pre></div>
+<p>Because <code>Z</code> is randomized, it is an instrument for
+<code>D</code>, and two-stage least squares estimates the complier
+average causal effect <span class="citation">(<a href="#ref-gerbergreen2012">Gerber and Green 2012</a>)</span>, which is
+0.35 here because the effect is constant. <code>iv_robust()</code> takes
+the same <code>se_type</code> menu as <code>lm_robust()</code>. The
+instruments go after a vertical bar, and a covariate goes on both sides
+of it.</p>
+<div class="sourceCode" id="cb14"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb14-1"><a href="#cb14-1" tabindex="-1"></a>iv_fit <span class="ot">&lt;-</span> <span class="fu">iv_robust</span>(Y_nc <span class="sc">~</span> D <span class="sc">+</span> X <span class="sc">|</span> Z <span class="sc">+</span> X, <span class="at">data =</span> dat)</span>
+<span id="cb14-2"><a href="#cb14-2" tabindex="-1"></a><span class="fu">summary</span>(iv_fit)</span>
+<span id="cb14-3"><a href="#cb14-3" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb14-4"><a href="#cb14-4" tabindex="-1"></a><span class="co">#&gt; Call:</span></span>
+<span id="cb14-5"><a href="#cb14-5" tabindex="-1"></a><span class="co">#&gt; iv_robust(formula = Y_nc ~ D + X | Z + X, data = dat)</span></span>
+<span id="cb14-6"><a href="#cb14-6" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb14-7"><a href="#cb14-7" tabindex="-1"></a><span class="co">#&gt; Standard error type:  HC2 </span></span>
+<span id="cb14-8"><a href="#cb14-8" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb14-9"><a href="#cb14-9" tabindex="-1"></a><span class="co">#&gt; Coefficients:</span></span>
+<span id="cb14-10"><a href="#cb14-10" tabindex="-1"></a><span class="co">#&gt;             Estimate Std. Error t value Pr(&gt;|t|) CI Lower CI Upper DF</span></span>
+<span id="cb14-11"><a href="#cb14-11" tabindex="-1"></a><span class="co">#&gt; (Intercept)    0.310      0.337   0.922    0.359   -0.358    0.979 97</span></span>
+<span id="cb14-12"><a href="#cb14-12" tabindex="-1"></a><span class="co">#&gt; D              0.257      0.349   0.736    0.464   -0.436    0.950 97</span></span>
+<span id="cb14-13"><a href="#cb14-13" tabindex="-1"></a><span class="co">#&gt; X              0.683      0.430   1.586    0.116   -0.172    1.537 97</span></span>
+<span id="cb14-14"><a href="#cb14-14" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb14-15"><a href="#cb14-15" tabindex="-1"></a><span class="co">#&gt; Multiple R-squared:  0.0757 ,    Adjusted R-squared:  0.0567 </span></span>
+<span id="cb14-16"><a href="#cb14-16" tabindex="-1"></a><span class="co">#&gt; F-statistic: 1.31 on 2 and 97 DF,  p-value: 0.274</span></span></code></pre></div>
+<p><code>diagnostics = TRUE</code> adds the weak-instrument, Wu-Hausman,
+and overidentification tests; the last is Sargan’s under
+<code>se_type = &quot;classical&quot;</code> and Wooldridge’s robust score test
+otherwise. <code>residuals()</code> returns the structural residuals,
+<span class="math inline">\(y - X\widehat{\beta}\)</span>, rather than
+the second-stage ones.</p>
+</div>
+<div id="difference_in_means" class="section level2">
+<h2><code>difference_in_means()</code></h2>
+<p>A difference in means is simple until the design is blocked or
+clustered, at which point the point estimate has to average over blocks
+and the variance has to reflect how units were actually assigned.
+<code>difference_in_means()</code> picks the estimator that matches the
+design and tells you which one it picked.</p>
+<div class="sourceCode" id="cb15"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb15-1"><a href="#cb15-1" tabindex="-1"></a>dim_fit <span class="ot">&lt;-</span> <span class="fu">difference_in_means</span>(Y <span class="sc">~</span> Z, <span class="at">data =</span> dat)</span>
+<span id="cb15-2"><a href="#cb15-2" tabindex="-1"></a>dim_fit</span>
+<span id="cb15-3"><a href="#cb15-3" tabindex="-1"></a><span class="co">#&gt; Design:  Standard </span></span>
+<span id="cb15-4"><a href="#cb15-4" tabindex="-1"></a><span class="co">#&gt;   Estimate Std. Error t value Pr(&gt;|t|) CI Lower CI Upper    DF</span></span>
+<span id="cb15-5"><a href="#cb15-5" tabindex="-1"></a><span class="co">#&gt; Z   0.1801     0.2034  0.8853   0.3783  -0.2238    0.584 95.12</span></span>
+<span id="cb15-6"><a href="#cb15-6" tabindex="-1"></a>dim_fit<span class="sc">$</span>design</span>
+<span id="cb15-7"><a href="#cb15-7" tabindex="-1"></a><span class="co">#&gt; [1] &quot;Standard&quot;</span></span></code></pre></div>
+<p>With no blocks or clusters, the variance and degrees of freedom are
+what <code>t.test()</code> computes. Pass <code>clusters</code> and the
+design changes, and so does the estimator:</p>
+<div class="sourceCode" id="cb16"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb16-1"><a href="#cb16-1" tabindex="-1"></a>dim_cl <span class="ot">&lt;-</span> <span class="fu">difference_in_means</span>(Y_cl <span class="sc">~</span> Z_cl, <span class="at">data =</span> dat, <span class="at">clusters =</span> cluster)</span>
+<span id="cb16-2"><a href="#cb16-2" tabindex="-1"></a>dim_cl<span class="sc">$</span>design</span>
+<span id="cb16-3"><a href="#cb16-3" tabindex="-1"></a><span class="co">#&gt; [1] &quot;Clustered&quot;</span></span>
+<span id="cb16-4"><a href="#cb16-4" tabindex="-1"></a><span class="fu">tidy</span>(dim_cl)</span>
+<span id="cb16-5"><a href="#cb16-5" tabindex="-1"></a><span class="co">#&gt; # A tibble: 1 × 9</span></span>
+<span id="cb16-6"><a href="#cb16-6" tabindex="-1"></a><span class="co">#&gt;   term  estimate std.error statistic p.value conf.low conf.high    df outcome</span></span>
+<span id="cb16-7"><a href="#cb16-7" tabindex="-1"></a><span class="co">#&gt;   &lt;chr&gt;    &lt;dbl&gt;     &lt;dbl&gt;     &lt;dbl&gt;   &lt;dbl&gt;    &lt;dbl&gt;     &lt;dbl&gt; &lt;dbl&gt; &lt;chr&gt;  </span></span>
+<span id="cb16-8"><a href="#cb16-8" tabindex="-1"></a><span class="co">#&gt; 1 Z_cl     0.347     0.221      1.57   0.134   -0.118     0.811    18 Y_cl</span></span></code></pre></div>
+<p><code>blocks</code> works the same way, and blocks need not all be
+the same shape. Blocks with at least two units in each arm carry their
+own variance; blocks with a singleton arm have their variance estimated
+across such blocks, following <span class="citation">Pashley and
+Miratrix (<a href="#ref-pashleymiratrix2021">2021</a>)</span>. Check
+<code>design</code> rather than assuming, and see
+<code>?difference_in_means</code> for the full classification and the
+two designs it refuses.</p>
+<div class="sourceCode" id="cb17"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb17-1"><a href="#cb17-1" tabindex="-1"></a><span class="co"># The blocked version of the experiment</span></span>
+<span id="cb17-2"><a href="#cb17-2" tabindex="-1"></a>dim_bl <span class="ot">&lt;-</span> <span class="fu">difference_in_means</span>(Y_bl <span class="sc">~</span> Z_bl, <span class="at">data =</span> dat, <span class="at">blocks =</span> block)</span>
+<span id="cb17-3"><a href="#cb17-3" tabindex="-1"></a>dim_bl<span class="sc">$</span>design</span>
+<span id="cb17-4"><a href="#cb17-4" tabindex="-1"></a><span class="co">#&gt; [1] &quot;Blocked&quot;</span></span>
+<span id="cb17-5"><a href="#cb17-5" tabindex="-1"></a><span class="fu">tidy</span>(dim_bl)</span>
+<span id="cb17-6"><a href="#cb17-6" tabindex="-1"></a><span class="co">#&gt; # A tibble: 1 × 9</span></span>
+<span id="cb17-7"><a href="#cb17-7" tabindex="-1"></a><span class="co">#&gt;   term  estimate std.error statistic p.value conf.low conf.high    df outcome</span></span>
+<span id="cb17-8"><a href="#cb17-8" tabindex="-1"></a><span class="co">#&gt;   &lt;chr&gt;    &lt;dbl&gt;     &lt;dbl&gt;     &lt;dbl&gt;   &lt;dbl&gt;    &lt;dbl&gt;     &lt;dbl&gt; &lt;dbl&gt; &lt;chr&gt;  </span></span>
+<span id="cb17-9"><a href="#cb17-9" tabindex="-1"></a><span class="co">#&gt; 1 Z_bl     0.587     0.203      2.90 0.00488    0.183     0.990    80 Y_bl</span></span>
+<span id="cb17-10"><a href="#cb17-10" tabindex="-1"></a></span>
+<span id="cb17-11"><a href="#cb17-11" tabindex="-1"></a><span class="co"># R&#39;s sleep data, ten patients each measured under two drugs, is a</span></span>
+<span id="cb17-12"><a href="#cb17-12" tabindex="-1"></a><span class="co"># matched-pairs design, and is recognised as such</span></span>
+<span id="cb17-13"><a href="#cb17-13" tabindex="-1"></a><span class="fu">difference_in_means</span>(extra <span class="sc">~</span> group, <span class="at">data =</span> sleep, <span class="at">blocks =</span> ID)<span class="sc">$</span>design</span>
+<span id="cb17-14"><a href="#cb17-14" tabindex="-1"></a><span class="co">#&gt; [1] &quot;Matched-pair&quot;</span></span></code></pre></div>
+</div>
+<div id="horvitz_thompson" class="section level2">
+<h2><code>horvitz_thompson()</code></h2>
+<p>When you know how treatment was assigned, you can estimate the
+average treatment effect without a model, by weighting each observed
+outcome by the inverse of the probability of the condition it was
+observed under. The estimator is unbiased, and it handles designs that
+regression handles awkwardly: clusters of unequal size, per-unit
+probabilities that differ, assignment schemes with dependence across
+units.</p>
+<p><code>condition_prs</code> is the one argument that describes the
+design, and what you pass decides which variance you get. A named vector
+of condition probabilities gives the conservative bound, valid for any
+design and tight only for Bernoulli assignment:</p>
+<div class="sourceCode" id="cb18"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb18-1"><a href="#cb18-1" tabindex="-1"></a><span class="fu">horvitz_thompson</span>(Y <span class="sc">~</span> Z, <span class="at">data =</span> dat, <span class="at">condition_prs =</span> <span class="fu">c</span>(<span class="st">&quot;0&quot;</span> <span class="ot">=</span> <span class="fl">0.5</span>, <span class="st">&quot;1&quot;</span> <span class="ot">=</span> <span class="fl">0.5</span>))</span>
+<span id="cb18-2"><a href="#cb18-2" tabindex="-1"></a><span class="co">#&gt; Horvitz-Thompson estimator</span></span>
+<span id="cb18-3"><a href="#cb18-3" tabindex="-1"></a><span class="co">#&gt;   Estimate Std. Error t value Pr(&gt;|t|) CI Lower CI Upper DF</span></span>
+<span id="cb18-4"><a href="#cb18-4" tabindex="-1"></a><span class="co">#&gt; 1   0.1801     0.2568  0.7014   0.4831  -0.3232   0.6834 NA</span></span></code></pre></div>
+<p>Passing the randomization declaration instead is what buys the
+design-aware variance, because a declaration already carries the block
+structure, the cluster structure, the per-unit probabilities and whether
+assignment was simple or complete. Clustered and blocked designs need no
+further arguments: describe the design once, in the declaration.</p>
+<div class="sourceCode" id="cb19"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb19-1"><a href="#cb19-1" tabindex="-1"></a><span class="co"># declare_ra is from the randomizr package</span></span>
+<span id="cb19-2"><a href="#cb19-2" tabindex="-1"></a>decl <span class="ot">&lt;-</span> <span class="fu">declare_ra</span>(<span class="at">N =</span> N, <span class="at">prob =</span> <span class="fl">0.5</span>, <span class="at">simple =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb19-3"><a href="#cb19-3" tabindex="-1"></a><span class="fu">horvitz_thompson</span>(Y <span class="sc">~</span> Z, <span class="at">data =</span> dat, <span class="at">condition_prs =</span> decl)</span>
+<span id="cb19-4"><a href="#cb19-4" tabindex="-1"></a><span class="co">#&gt; Horvitz-Thompson estimator</span></span>
+<span id="cb19-5"><a href="#cb19-5" tabindex="-1"></a><span class="co">#&gt;   Estimate Std. Error t value Pr(&gt;|t|) CI Lower CI Upper DF</span></span>
+<span id="cb19-6"><a href="#cb19-6" tabindex="-1"></a><span class="co">#&gt; 1   0.1801     0.2032  0.8862   0.3755  -0.2182   0.5784 NA</span></span></code></pre></div>
+<p><code>?horvitz_thompson</code> covers the rest: per-unit probability
+matrices, designs supplied as a permutation matrix, and contrasting two
+arms of a multi-arm design.</p>
+</div>
+<div id="lh_robust" class="section level2">
+<h2><code>lh_robust()</code></h2>
+<p>To test a linear combination of coefficients, or several at once,
+<code>lh_robust()</code> fits the model and applies
+<code>car::linearHypothesis()</code> to it, keeping the robust variance
+and the degrees of freedom of the fit.</p>
+<div class="sourceCode" id="cb20"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb20-1"><a href="#cb20-1" tabindex="-1"></a>lh_fit <span class="ot">&lt;-</span> <span class="fu">lh_robust</span>(Y <span class="sc">~</span> Z <span class="sc">+</span> X, <span class="at">data =</span> dat, <span class="at">linear_hypothesis =</span> <span class="st">&quot;Z + 2*X = 0&quot;</span>)</span>
+<span id="cb20-2"><a href="#cb20-2" tabindex="-1"></a><span class="fu">tidy</span>(lh_fit)</span>
+<span id="cb20-3"><a href="#cb20-3" tabindex="-1"></a><span class="co">#&gt; # A tibble: 4 × 9</span></span>
+<span id="cb20-4"><a href="#cb20-4" tabindex="-1"></a><span class="co">#&gt;   term        estimate std.error statistic p.value conf.low conf.high    df outcome</span></span>
+<span id="cb20-5"><a href="#cb20-5" tabindex="-1"></a><span class="co">#&gt;   &lt;chr&gt;          &lt;dbl&gt;     &lt;dbl&gt;     &lt;dbl&gt;   &lt;dbl&gt;    &lt;dbl&gt;     &lt;dbl&gt; &lt;dbl&gt; &lt;chr&gt;  </span></span>
+<span id="cb20-6"><a href="#cb20-6" tabindex="-1"></a><span class="co">#&gt; 1 (Intercept)    0.296     0.292      1.01  0.315   -0.285      0.876    97 Y      </span></span>
+<span id="cb20-7"><a href="#cb20-7" tabindex="-1"></a><span class="co">#&gt; 2 Z              0.291     0.220      1.32  0.190   -0.147      0.728    97 Y      </span></span>
+<span id="cb20-8"><a href="#cb20-8" tabindex="-1"></a><span class="co">#&gt; 3 X              0.709     0.373      1.90  0.0605  -0.0319     1.45     97 Y      </span></span>
+<span id="cb20-9"><a href="#cb20-9" tabindex="-1"></a><span class="co">#&gt; 4 Z + 2*X = 0    1.71      0.869      1.97  0.0521  -0.0159     3.43     97 Y</span></span></code></pre></div>
+<p>Several restrictions give a joint Wald test as well.</p>
+<div class="sourceCode" id="cb21"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb21-1"><a href="#cb21-1" tabindex="-1"></a>joint <span class="ot">&lt;-</span> <span class="fu">lh_robust</span>(Y <span class="sc">~</span> Z <span class="sc">+</span> X, <span class="at">data =</span> dat, <span class="at">linear_hypothesis =</span> <span class="fu">c</span>(<span class="st">&quot;Z = 0&quot;</span>, <span class="st">&quot;X = 0&quot;</span>))</span>
+<span id="cb21-2"><a href="#cb21-2" tabindex="-1"></a>joint<span class="sc">$</span>joint_hypothesis</span>
+<span id="cb21-3"><a href="#cb21-3" tabindex="-1"></a><span class="co">#&gt;   value   numdf   dendf p.value </span></span>
+<span id="cb21-4"><a href="#cb21-4" tabindex="-1"></a><span class="co">#&gt;  1.9360  2.0000 97.0000  0.1498</span></span></code></pre></div>
+</div>
+<div id="working-with-the-output" class="section level2">
+<h2>Working with the output</h2>
+<p>Every estimator returns an object supporting the S3 methods you would
+expect: <code>summary()</code>, <code>print()</code>,
+<code>tidy()</code>, <code>glance()</code>, <code>coef()</code>,
+<code>confint()</code>, <code>vcov()</code>, <code>nobs()</code>, and,
+for the regression estimators, <code>predict()</code>,
+<code>residuals()</code> and <code>update()</code>.</p>
+<div class="sourceCode" id="cb22"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb22-1"><a href="#cb22-1" tabindex="-1"></a><span class="fu">glance</span>(fit)</span>
+<span id="cb22-2"><a href="#cb22-2" tabindex="-1"></a><span class="co">#&gt; # A tibble: 1 × 7</span></span>
+<span id="cb22-3"><a href="#cb22-3" tabindex="-1"></a><span class="co">#&gt;   r.squared adj.r.squared statistic p.value df.residual  nobs se_type</span></span>
+<span id="cb22-4"><a href="#cb22-4" tabindex="-1"></a><span class="co">#&gt;       &lt;dbl&gt;         &lt;dbl&gt;     &lt;dbl&gt;   &lt;dbl&gt;       &lt;int&gt; &lt;int&gt; &lt;chr&gt;  </span></span>
+<span id="cb22-5"><a href="#cb22-5" tabindex="-1"></a><span class="co">#&gt; 1    0.0423        0.0226      1.94   0.150          97   100 HC2</span></span>
+<span id="cb22-6"><a href="#cb22-6" tabindex="-1"></a><span class="fu">confint</span>(fit)</span>
+<span id="cb22-7"><a href="#cb22-7" tabindex="-1"></a><span class="co">#&gt;                2.5 % 97.5 %</span></span>
+<span id="cb22-8"><a href="#cb22-8" tabindex="-1"></a><span class="co">#&gt; (Intercept) -0.28476 0.8759</span></span>
+<span id="cb22-9"><a href="#cb22-9" tabindex="-1"></a><span class="co">#&gt; Z           -0.14670 0.7284</span></span>
+<span id="cb22-10"><a href="#cb22-10" tabindex="-1"></a><span class="co">#&gt; X           -0.03189 1.4496</span></span></code></pre></div>
+<p>Regression tables work through the usual packages.
+<code>texreg</code> and <code>modelsummary</code> both take
+<code>lm_robust</code> objects directly.</p>
+<div class="sourceCode" id="cb23"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb23-1"><a href="#cb23-1" tabindex="-1"></a>texreg<span class="sc">::</span><span class="fu">htmlreg</span>(<span class="fu">list</span>(fit, lin_fit), <span class="at">include.ci =</span> <span class="cn">FALSE</span>, <span class="at">caption =</span> <span class="st">&quot;&quot;</span>)</span></code></pre></div>
+<table class="texreg" style="margin: 10px auto;border-collapse: collapse;border-spacing: 0px;caption-side: bottom;color: #000000;border-top: 2px solid #000000;">
+<thead>
+<tr>
+<th style="padding-left: 5px;padding-right: 5px;">
+ 
+</th>
+<th style="padding-left: 5px;padding-right: 5px;">
+Model 1
+</th>
+<th style="padding-left: 5px;padding-right: 5px;">
+Model 2
+</th>
+</tr>
+</thead>
+<tbody>
+<tr style="border-top: 1px solid #000000;">
+<td style="padding-left: 5px;padding-right: 5px;">
+(Intercept)
+</td>
+<td style="padding-left: 5px;padding-right: 5px;">
+0.30
+</td>
+<td style="padding-left: 5px;padding-right: 5px;">
+0.64<sup class="texreg-stars">***</sup>
+</td>
+</tr>
+<tr>
+<td style="padding-left: 5px;padding-right: 5px;">
+ 
+</td>
+<td style="padding-left: 5px;padding-right: 5px;">
+(0.29)
+</td>
+<td style="padding-left: 5px;padding-right: 5px;">
+(0.17)
+</td>
+</tr>
+<tr>
+<td style="padding-left: 5px;padding-right: 5px;">
+Z
+</td>
+<td style="padding-left: 5px;padding-right: 5px;">
+0.29
+</td>
+<td style="padding-left: 5px;padding-right: 5px;">
+0.29
+</td>
+</tr>
+<tr>
+<td style="padding-left: 5px;padding-right: 5px;">
+ 
+</td>
+<td style="padding-left: 5px;padding-right: 5px;">
+(0.22)
+</td>
+<td style="padding-left: 5px;padding-right: 5px;">
+(0.22)
+</td>
+</tr>
+<tr>
+<td style="padding-left: 5px;padding-right: 5px;">
+X
+</td>
+<td style="padding-left: 5px;padding-right: 5px;">
+0.71
+</td>
+<td style="padding-left: 5px;padding-right: 5px;">
+ 
+</td>
+</tr>
+<tr>
+<td style="padding-left: 5px;padding-right: 5px;">
+ 
+</td>
+<td style="padding-left: 5px;padding-right: 5px;">
+(0.37)
+</td>
+<td style="padding-left: 5px;padding-right: 5px;">
+ 
+</td>
+</tr>
+<tr>
+<td style="padding-left: 5px;padding-right: 5px;">
+X_c
+</td>
+<td style="padding-left: 5px;padding-right: 5px;">
+ 
+</td>
+<td style="padding-left: 5px;padding-right: 5px;">
+0.76
+</td>
+</tr>
+<tr>
+<td style="padding-left: 5px;padding-right: 5px;">
+ 
+</td>
+<td style="padding-left: 5px;padding-right: 5px;">
+ 
+</td>
+<td style="padding-left: 5px;padding-right: 5px;">
+(0.51)
+</td>
+</tr>
+<tr>
+<td style="padding-left: 5px;padding-right: 5px;">
+Z:X_c
+</td>
+<td style="padding-left: 5px;padding-right: 5px;">
+ 
+</td>
+<td style="padding-left: 5px;padding-right: 5px;">
+-0.11
+</td>
+</tr>
+<tr>
+<td style="padding-left: 5px;padding-right: 5px;">
+ 
+</td>
+<td style="padding-left: 5px;padding-right: 5px;">
+ 
+</td>
+<td style="padding-left: 5px;padding-right: 5px;">
+(0.76)
+</td>
+</tr>
+<tr style="border-top: 1px solid #000000;">
+<td style="padding-left: 5px;padding-right: 5px;">
+R<sup>2</sup>
+</td>
+<td style="padding-left: 5px;padding-right: 5px;">
+0.04
+</td>
+<td style="padding-left: 5px;padding-right: 5px;">
+0.04
+</td>
+</tr>
+<tr>
+<td style="padding-left: 5px;padding-right: 5px;">
+Adj. R<sup>2</sup>
+</td>
+<td style="padding-left: 5px;padding-right: 5px;">
+0.02
+</td>
+<td style="padding-left: 5px;padding-right: 5px;">
+0.01
+</td>
+</tr>
+<tr>
+<td style="padding-left: 5px;padding-right: 5px;">
+Num. obs.
+</td>
+<td style="padding-left: 5px;padding-right: 5px;">
+100
+</td>
+<td style="padding-left: 5px;padding-right: 5px;">
+100
+</td>
+</tr>
+<tr style="border-bottom: 2px solid #000000;">
+<td style="padding-left: 5px;padding-right: 5px;">
+RMSE
+</td>
+<td style="padding-left: 5px;padding-right: 5px;">
+1.00
+</td>
+<td style="padding-left: 5px;padding-right: 5px;">
+1.01
+</td>
+</tr>
+</tbody>
+<tfoot>
+<tr>
+<td style="font-size: 0.8em;" colspan="3">
+<sup class="texreg-stars">***</sup>p &lt; 0.001;
+<sup class="texreg-stars">**</sup>p &lt; 0.01;
+<sup class="texreg-stars">*</sup>p &lt; 0.05
+</td>
+</tr>
+</tfoot>
+</table>
+<p><code>emmeans</code> also has methods for <code>lm_robust</code>
+fits, for estimated marginal means and contrasts, computed with the
+fit’s robust variance.</p>
+<div class="sourceCode" id="cb24"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb24-1"><a href="#cb24-1" tabindex="-1"></a>emmeans<span class="sc">::</span><span class="fu">emmeans</span>(fit, <span class="st">&quot;Z&quot;</span>, <span class="at">at =</span> <span class="fu">list</span>(<span class="at">Z =</span> <span class="dv">0</span><span class="sc">:</span><span class="dv">1</span>))</span>
+<span id="cb24-2"><a href="#cb24-2" tabindex="-1"></a><span class="co">#&gt;  Z emmean    SE df lower.CL upper.CL</span></span>
+<span id="cb24-3"><a href="#cb24-3" tabindex="-1"></a><span class="co">#&gt;  0  0.646 0.163 97    0.322     0.97</span></span>
+<span id="cb24-4"><a href="#cb24-4" tabindex="-1"></a><span class="co">#&gt;  1  0.937 0.133 97    0.672     1.20</span></span>
+<span id="cb24-5"><a href="#cb24-5" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb24-6"><a href="#cb24-6" tabindex="-1"></a><span class="co">#&gt; Confidence level used: 0.95</span></span></code></pre></div>
+</div>
+<div id="in-a-simulation" class="section level2">
+<h2>In a simulation</h2>
+<p>Design-based work means fitting the same model many times over, which
+is what estimatr is built to do quickly. <a href="https://declaredesign.org">DeclareDesign</a> handles the
+repetition: declare the model, the inquiry, the assignment, and the
+estimator once, and <code>diagnose_design()</code> re-runs the whole
+experiment and reports how the estimator does against the truth.</p>
+<div class="sourceCode" id="cb25"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb25-1"><a href="#cb25-1" tabindex="-1"></a><span class="fu">library</span>(DeclareDesign)</span>
+<span id="cb25-2"><a href="#cb25-2" tabindex="-1"></a></span>
+<span id="cb25-3"><a href="#cb25-3" tabindex="-1"></a>declaration_lin <span class="ot">&lt;-</span></span>
+<span id="cb25-4"><a href="#cb25-4" tabindex="-1"></a>  <span class="fu">declare_model</span>(<span class="at">N =</span> <span class="dv">100</span>, </span>
+<span id="cb25-5"><a href="#cb25-5" tabindex="-1"></a>                <span class="at">X =</span> <span class="fu">runif</span>(N), </span>
+<span id="cb25-6"><a href="#cb25-6" tabindex="-1"></a>                <span class="at">U =</span> <span class="fu">rnorm</span>(N, <span class="at">mean =</span> X), </span>
+<span id="cb25-7"><a href="#cb25-7" tabindex="-1"></a>                <span class="fu">potential_outcomes</span>(Y <span class="sc">~</span> <span class="fl">0.35</span> <span class="sc">*</span> Z <span class="sc">+</span> U)) <span class="sc">+</span></span>
+<span id="cb25-8"><a href="#cb25-8" tabindex="-1"></a>  <span class="fu">declare_inquiry</span>(<span class="at">ATE =</span> <span class="fu">mean</span>(Y_Z_1 <span class="sc">-</span> Y_Z_0)) <span class="sc">+</span></span>
+<span id="cb25-9"><a href="#cb25-9" tabindex="-1"></a>  <span class="fu">declare_assignment</span>(<span class="at">Z =</span> <span class="fu">complete_ra</span>(N)) <span class="sc">+</span></span>
+<span id="cb25-10"><a href="#cb25-10" tabindex="-1"></a>  <span class="fu">declare_measurement</span>(<span class="at">Y =</span> <span class="fu">reveal_outcomes</span>(Y <span class="sc">~</span> Z)) <span class="sc">+</span></span>
+<span id="cb25-11"><a href="#cb25-11" tabindex="-1"></a>  <span class="fu">declare_estimator</span>(Y <span class="sc">~</span> Z, <span class="at">covariates =</span> <span class="sc">~</span> X, </span>
+<span id="cb25-12"><a href="#cb25-12" tabindex="-1"></a>                    <span class="at">.method =</span> lm_lin, <span class="at">inquiry =</span> <span class="st">&quot;ATE&quot;</span>)</span>
+<span id="cb25-13"><a href="#cb25-13" tabindex="-1"></a></span>
+<span id="cb25-14"><a href="#cb25-14" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">343</span>)</span>
+<span id="cb25-15"><a href="#cb25-15" tabindex="-1"></a><span class="fu">diagnose_design</span>(declaration_lin, <span class="at">sims =</span> <span class="dv">500</span>)</span>
+<span id="cb25-16"><a href="#cb25-16" tabindex="-1"></a><span class="co">#&gt; Research design diagnosis</span></span>
+<span id="cb25-17"><a href="#cb25-17" tabindex="-1"></a><span class="co">#&gt;   500 simulations</span></span>
+<span id="cb25-18"><a href="#cb25-18" tabindex="-1"></a><span class="co">#&gt;   bootstrap standard errors in parentheses (100 replicates)</span></span>
+<span id="cb25-19"><a href="#cb25-19" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb25-20"><a href="#cb25-20" tabindex="-1"></a><span class="co">#&gt;           Design Inquiry Estimator Outcome Term N Sims Mean Estimand Mean Estimate   Bias</span></span>
+<span id="cb25-21"><a href="#cb25-21" tabindex="-1"></a><span class="co">#&gt;  declaration_lin     ATE estimator       Y    Z    500          0.35          0.35   0.00</span></span>
+<span id="cb25-22"><a href="#cb25-22" tabindex="-1"></a><span class="co">#&gt;                                                               (0.00)        (0.01) (0.01)</span></span>
+<span id="cb25-23"><a href="#cb25-23" tabindex="-1"></a><span class="co">#&gt;  SD Estimate   RMSE  Power Coverage</span></span>
+<span id="cb25-24"><a href="#cb25-24" tabindex="-1"></a><span class="co">#&gt;         0.20   0.20   0.40     0.95</span></span>
+<span id="cb25-25"><a href="#cb25-25" tabindex="-1"></a><span class="co">#&gt;       (0.01) (0.01) (0.02)   (0.01)</span></span></code></pre></div>
+<p>Adding a second <code>declare_estimator()</code> step, say
+<code>declare_estimator(Y ~ Z, .method = lm_robust, inquiry = &quot;ATE&quot;, label = &quot;unadjusted&quot;)</code>,
+is how you compare two estimators on one design.</p>
+</div>
+<div id="where-to-go-next" class="section level2">
+<h2>Where to go next</h2>
+<ul>
+<li><code>vignette(&quot;mathematical-notes&quot;)</code> for the definition of
+every estimator and variance above, each with its citation and with a
+live check that estimatr computes what the definition says.</li>
+<li><code>vignette(&quot;estimatr2.0&quot;)</code> if you are porting code from
+estimatr 1.x.</li>
+<li>The <a href="https://declaredesign.org/r/estimatr/articles/performance.html">Performance</a>
+page for what each estimator costs at scale.</li>
+<li>The <a href="https://declaredesign.org/r/estimatr/articles/estimatr-in-the-tidyverse.html">tidyverse</a>
+and <a href="https://declaredesign.org/r/estimatr/articles/regression-tables.html">regression
+table</a> pages for what to do with a fit once you have one.</li>
+</ul>
+</div>
+<div id="references" class="section level1 unnumbered">
+<h1 class="unnumbered">References</h1>
+<div id="refs" class="references csl-bib-body hanging-indent">
+<div id="ref-freedman2008" class="csl-entry">
+Freedman, David A. 2008. <span>“On Regression Adjustments in Experiments
+with Several Treatments.”</span> <em>The Annals of Applied
+Statistics</em> 2 (1): 176–96. <a href="https://doi.org/10.1214/07-AOAS143">https://doi.org/10.1214/07-AOAS143</a>.
+</div>
+<div id="ref-gerbergreen2012" class="csl-entry">
+Gerber, Alan S., and Donald P. Green. 2012. <em>Field Experiments:
+Design, Analysis, and Interpretation</em>. W.W. Norton.
+</div>
+<div id="ref-lin2013" class="csl-entry">
+Lin, Winston. 2013. <span>“Agnostic Notes on Regression Adjustments to
+Experimental Data: Reexamining <span>Freedman</span>’s Critique.”</span>
+<em>The Annals of Applied Statistics</em> 7 (1): 295–318. <a href="https://doi.org/10.1214/12-AOAS583">https://doi.org/10.1214/12-AOAS583</a>.
+</div>
+<div id="ref-pashleymiratrix2021" class="csl-entry">
+Pashley, Nicole E., and Luke W. Miratrix. 2021. <span>“Insights on
+Variance Estimation for Blocked and Matched Pairs Designs.”</span>
+<em>Journal of Educational and Behavioral Statistics</em> 46 (3):
+271–96. <a href="https://doi.org/10.3102/1076998620946272">https://doi.org/10.3102/1076998620946272</a>.
+</div>
+<div id="ref-pustejovskytipton2018" class="csl-entry">
+Pustejovsky, James E., and Elizabeth Tipton. 2018. <span>“Small-Sample
+Methods for Cluster-Robust Variance Estimation and Hypothesis Testing in
+Fixed Effects Models.”</span> <em>Journal of Business &amp; Economic
+Statistics</em> 36 (4): 672–83. <a href="https://doi.org/10.1080/07350015.2016.1247004">https://doi.org/10.1080/07350015.2016.1247004</a>.
+</div>
+</div>
+</div>
+
+
+
+<!-- code folding -->
+
+
+<!-- dynamically load mathjax for compatibility with self-contained -->
+<script>
+  (function () {
+    var script = document.createElement("script");
+    script.type = "text/javascript";
+    script.src  = "https://mathjax.rstudio.com/latest/MathJax.js?config=TeX-AMS-MML_HTMLorMML";
+    document.getElementsByTagName("head")[0].appendChild(script);
+  })();
+</script>
+
+</body>
+</html>
