@@ -80,7 +80,7 @@ fit <- lm_robust(y ~ z + x, data = dat)
 head(round(residuals(fit), 4))
 all.equal(residuals(fit) + fitted(fit), dat$y, check.attributes = FALSE)
 
-## ----warning = TRUE-----------------------------------------------------------
+## ----message = TRUE-----------------------------------------------------------
 dat$x_copy <- dat$x
 fit <- lm_robust(y ~ x + x_copy, data = dat)
 

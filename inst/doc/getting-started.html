@@ -824,7 +824,7 @@ Model 2
 0.30
 </td>
 <td style="padding-left: 5px;padding-right: 5px;">
-0.64<sup class="texreg-stars">***</sup>
+0.64<sup>***</sup>
 </td>
 </tr>
 <tr>
@@ -974,9 +974,8 @@ RMSE
 <tfoot>
 <tr>
 <td style="font-size: 0.8em;" colspan="3">
-<sup class="texreg-stars">***</sup>p &lt; 0.001;
-<sup class="texreg-stars">**</sup>p &lt; 0.01;
-<sup class="texreg-stars">*</sup>p &lt; 0.05
+<sup>***</sup>p &lt; 0.001; <sup>**</sup>p &lt; 0.01; <sup>*</sup>p &lt;
+0.05
 </td>
 </tr>
 </tfoot>
@@ -1018,10 +1017,10 @@ experiment and reports how the estimator does against the truth.</p>
 <span id="cb25-18"><a href="#cb25-18" tabindex="-1"></a><span class="co">#&gt;   bootstrap standard errors in parentheses (100 replicates)</span></span>
 <span id="cb25-19"><a href="#cb25-19" tabindex="-1"></a><span class="co">#&gt; </span></span>
 <span id="cb25-20"><a href="#cb25-20" tabindex="-1"></a><span class="co">#&gt;           Design Inquiry Estimator Outcome Term N Sims Mean Estimand Mean Estimate   Bias</span></span>
-<span id="cb25-21"><a href="#cb25-21" tabindex="-1"></a><span class="co">#&gt;  declaration_lin     ATE estimator       Y    Z    500          0.35          0.35   0.00</span></span>
+<span id="cb25-21"><a href="#cb25-21" tabindex="-1"></a><span class="co">#&gt;  declaration_lin     ATE estimator       Y    Z    500          0.35          0.35  -0.00</span></span>
 <span id="cb25-22"><a href="#cb25-22" tabindex="-1"></a><span class="co">#&gt;                                                               (0.00)        (0.01) (0.01)</span></span>
 <span id="cb25-23"><a href="#cb25-23" tabindex="-1"></a><span class="co">#&gt;  SD Estimate   RMSE  Power Coverage</span></span>
-<span id="cb25-24"><a href="#cb25-24" tabindex="-1"></a><span class="co">#&gt;         0.20   0.20   0.40     0.95</span></span>
+<span id="cb25-24"><a href="#cb25-24" tabindex="-1"></a><span class="co">#&gt;         0.20   0.20   0.42     0.95</span></span>
 <span id="cb25-25"><a href="#cb25-25" tabindex="-1"></a><span class="co">#&gt;       (0.01) (0.01) (0.02)   (0.01)</span></span></code></pre></div>
 <p>Adding a second <code>declare_estimator()</code> step, say
 <code>declare_estimator(Y ~ Z, .method = lm_robust, inquiry = &quot;ATE&quot;, label = &quot;unadjusted&quot;)</code>,
