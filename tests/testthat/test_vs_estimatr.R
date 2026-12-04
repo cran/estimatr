@@ -245,21 +245,25 @@ test_that("difference_in_means matched-pairs identical to estimatr", {
   expect_equal(e0$design, ez$design)
 })
 
-test_that("difference_in_means weighted: coefs identical, delegates to lm_robust", {
+# 1.0.6 gave the weighted fit lm_robust's n - 2 df; the df is now Welch's on
+# the HC2 terms (#95), so df and p.value are checked in test_equivalence.R.
+test_that("difference_in_means weighted: estimate and SE identical to estimatr", {
   e0 <- ref("dim_w")
   ez <- difference_in_means(y ~ z, weights = w, data = dat)
-  check_identical(e0, ez, c("coefficients", "std.error", "df", "p.value"), "dim-w")
+  check_identical(e0, ez, c("coefficients", "std.error"), "dim-w")
 })
 
 # ---- lh_robust ----
 
 test_that("lh_robust lm_robust component identical to estimatr", {
+  skip_if_not_installed("car")
   e0 <- ref("lh")
   ez <- lh_robust(y ~ x + z, data = dat, linear_hypothesis = "z + 2*x = 0")
   check_identical(e0$lm_robust, ez$lm_robust, INFERENCE_FIELDS, "lh-lmr")
 })
 
 test_that("lh_robust lh component identical to estimatr", {
+  skip_if_not_installed("car")
   e0 <- ref("lh")
   ez <- lh_robust(y ~ x + z, data = dat, linear_hypothesis = "z + 2*x = 0")
   for (nm in c("coefficients", "std.error", "statistic", "p.value", "conf.low", "conf.high")) {

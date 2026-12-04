@@ -382,14 +382,17 @@ calling estimatr, and once from the definition transcribed into a few
 lines of base R.</p>
 <p>Two further layers are checked outside this document. Every estimator
 reproduces estimatr 1.0.6’s numbers wherever both versions answer,
-checked in <code>tests/testthat/test_vs_estimatr.R</code> against 695
-values recorded from an installed 1.0.6. A further 820 assertions
+checked in <code>tests/testthat/test_vs_estimatr.R</code> against 691
+values recorded from an installed 1.0.6. A further 844 assertions
 compare against implementations that share no lineage with this one:
 <code>sandwich</code>, <code>clubSandwich</code>, <code>ivreg</code>,
-Stata, <code>fixest</code>, <code>plm</code> and <code>blkvar</code>, in
-the five <code>tests/testthat/test_vs_*.R</code> files.
+Stata, <code>fixest</code>, <code>plm</code>, <code>blkvar</code>, and
+<code>lm()</code> on the Lin specification written by hand, in the four
+<code>tests/testthat/test_vs_*.R</code> files other than
+<code>test_vs_estimatr.R</code>, <code>test_blocked_variance.R</code>,
+and <code>test_lm_lin_equivalence.R</code>.
 <code>vignette(&quot;estimatr2.0&quot;)</code> sets out both layers under “How
-this was checked”; the suite holds 7,238 assertions in total under
+this was checked”; the suite holds 8,485 assertions in total under
 <code>R CMD check</code>.</p>
 </div>
 <div id="how-the-checking-works" class="section level2">
@@ -680,8 +683,26 @@ CR0 expression</td>
 <td><span class="math inline">\((\mathbf{X}^{\top}\mathbf{X})^{-1}\sum_{s=1}^{S}\left[\mathbf{X}_s^\top\mathbf{A}_s\mathbf{e}_s\mathbf{e}_s^\top\mathbf{A}_s^\top\mathbf{X}_s\right](\mathbf{X}^{\top}\mathbf{X})^{-1}\)</span></td>
 <td>Satterthwaite, below</td>
 </tr>
+<tr class="even">
+<td><code>&quot;CR3&quot;</code></td>
+<td>the CR2 expression with <span class="math inline">\(\mathbf{A}_s =
+(\mathbf{I}_N - \mathbf{H})_{ss}^{+}\)</span></td>
+<td>Satterthwaite, below</td>
+</tr>
 </tbody>
 </table>
+<p>CR3 is the jackknife-type estimator of <span class="citation">Bell
+and McCaffrey (<a href="#ref-bellmccaffrey2002">2002</a>)</span>: for
+OLS and WLS, <span class="math inline">\(\widehat{\beta} -
+\widehat{\beta}_{(s)} =
+(\mathbf{X}^{\top}\mathbf{X})^{-1}\mathbf{X}_s^\top(\mathbf{I} -
+\mathbf{H}_{ss})^{-1}\mathbf{e}_s\)</span>, so CR3 is the sum of squared
+leave-one-cluster-out changes in the coefficients, without the <span class="math inline">\((S-1)/S\)</span> factor of the textbook jackknife.
+It is computed on a <span class="math inline">\(K \times K\)</span>
+matrix whatever the cluster size, through the identity of <span class="citation">Niccodemi et al. (<a href="#ref-niccodemietal2020">2020</a>)</span>, and through the
+generalized inverse when dropping a cluster leaves a coefficient
+unidentified, where the leave-one-cluster-out sum still agrees with
+it.</p>
 <p>Transcribed, CR0 is the same bread with the meat summed over clusters
 instead of over observations, and <code>&quot;stata&quot;</code> is CR0 times two
 finite-sample corrections.</p>
@@ -733,7 +754,17 @@ below <span class="math inline">\(10^{-12}\)</span>, which is what lets
 a rank-deficient cluster (fixed effects that coincide with the clusters,
 for instance) return an answer where the <span class="citation">Bell and
 McCaffrey (<a href="#ref-bellmccaffrey2002">2002</a>)</span> form could
-not be computed at all. The two forms agree whenever <span class="math inline">\(\mathbf{B}_s\)</span> has full rank.</p>
+not be computed at all. The two forms agree whenever <span class="math inline">\(\mathbf{B}_s\)</span> has full rank. The
+eigendecomposition is not taken of the <span class="math inline">\(N_s
+\times N_s\)</span> matrix itself, which would cost <span class="math inline">\(O(N_s^3)\)</span> time and <span class="math inline">\(O(N_s^2)\)</span> memory: <span class="math inline">\(\mathbf{B}_s\)</span> differs from the identity
+only on the span of the cluster’s design columns, so with <span class="math inline">\(\mathbf{Q}_s\)</span> an orthonormal basis of that
+span, <span class="math inline">\(\mathbf{B}_s^{+1/2}\mathbf{X}_s =
+\mathbf{X}_s + \mathbf{Q}_s\left((\mathbf{Q}_s^\top \mathbf{B}_s
+\mathbf{Q}_s)^{+1/2} - \mathbf{I}\right)\mathbf{Q}_s^\top
+\mathbf{X}_s\)</span>, and only a matrix of order at most twice the
+number of coefficients is decomposed. <span class="citation">Niccodemi
+et al. (<a href="#ref-niccodemietal2020">2020</a>)</span> give the same
+reduction for unweighted OLS with full-rank clusters.</p>
 <p>The degrees of freedom are computed per coefficient:</p>
 <p><span class="math display">\[
 \mathrm{df}_k =
@@ -894,6 +925,137 @@ t^{\mathrm{df}}_{1-\alpha/2}\sqrt{\widehat{\mathbb{V}}_k}\right)
 <p>and two-sided p-values come from the same <span class="math inline">\(t\)</span> distribution. Under CR2 the degrees of
 freedom vary by coefficient, so the multiplier does too.</p>
 </div>
+<div id="multiple-outcomes" class="section level2">
+<h2>Multiple outcomes</h2>
+<p><code>lm_robust(cbind(y1, y2) ~ ...)</code> fits <span class="math inline">\(M\)</span> outcomes on one design. The
+coefficients are those of <span class="math inline">\(M\)</span>
+separate regressions, stacked outcome by outcome and named
+<code>outcome:term</code>, so the vector is <span class="math inline">\(\mathrm{vec}(\widehat{\mathbf{B}})\)</span> for
+the <span class="math inline">\(K \times M\)</span> coefficient matrix
+<span class="math inline">\(\widehat{\mathbf{B}}\)</span>. Write <span class="math inline">\(\mathbf{E}\)</span> for the <span class="math inline">\(N \times M\)</span> matrix of residuals, <span class="math inline">\(\mathbf{e}_i\)</span> for its <span class="math inline">\(i\)</span>th row as a column vector, and <span class="math inline">\(\mathbf{E}_s\)</span> for the rows of cluster
+<span class="math inline">\(s\)</span>. The variance is <span class="math inline">\(MK \times MK\)</span>: its diagonal blocks are the
+single-outcome variances, and its off-diagonal blocks are the
+covariances between one outcome’s coefficients and another’s.</p>
+<table>
+<colgroup>
+<col width="50%" />
+<col width="50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th><code>se_type</code></th>
+<th><span class="math inline">\(\widehat{\mathbb{V}}[\mathrm{vec}(\widehat{\mathbf{B}})]\)</span></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>&quot;classical&quot;</code></td>
+<td><span class="math inline">\(\frac{\mathbf{E}^\top\mathbf{E}}{N-K}
+\otimes (\mathbf{X}^{\top}\mathbf{X})^{-1}\)</span></td>
+</tr>
+<tr class="even">
+<td><code>&quot;HC0&quot;</code> to <code>&quot;HC3&quot;</code></td>
+<td><span class="math inline">\(\left(\mathbf{I}_M \otimes
+(\mathbf{X}^{\top}\mathbf{X})^{-1}\right)\sum_{i=1}^{N}\omega_i\left(\mathbf{e}_i\mathbf{e}_i^\top
+\otimes \mathbf{x}_i^\top\mathbf{x}_i\right)\left(\mathbf{I}_M \otimes
+(\mathbf{X}^{\top}\mathbf{X})^{-1}\right)\)</span></td>
+</tr>
+<tr class="odd">
+<td><code>&quot;CR0&quot;</code>, <code>&quot;CR2&quot;</code>, <code>&quot;CR3&quot;</code></td>
+<td><span class="math inline">\(\left(\mathbf{I}_M \otimes
+(\mathbf{X}^{\top}\mathbf{X})^{-1}\right)\sum_{s=1}^{S}\mathbf{u}_s\mathbf{u}_s^\top\left(\mathbf{I}_M
+\otimes (\mathbf{X}^{\top}\mathbf{X})^{-1}\right)\)</span>, with <span class="math inline">\(\mathbf{u}_s =
+\mathrm{vec}(\mathbf{X}_s^\top\mathbf{A}_s\mathbf{E}_s)\)</span></td>
+</tr>
+<tr class="even">
+<td><code>&quot;stata&quot;</code></td>
+<td><span class="math inline">\(\frac{N-1}{N-K}\frac{S}{S-1}\times\)</span> the
+CR0 expression</td>
+</tr>
+</tbody>
+</table>
+<p>Here <span class="math inline">\(\omega_i\)</span> is the factor that
+distinguishes the HC types in the single-outcome table: <span class="math inline">\(1\)</span>, <span class="math inline">\(\frac{N}{N-K}\)</span>, <span class="math inline">\(\frac{1}{1-h_{ii}}\)</span>, or <span class="math inline">\(\frac{1}{(1-h_{ii})^2}\)</span>. <span class="math inline">\(\mathbf{A}_s\)</span> is the identity for CR0 and
+the cluster’s adjustment matrix for CR2 and CR3. Every outcome shares
+the leverage values and the adjustment matrices, because they depend on
+<span class="math inline">\(\mathbf{X}\)</span> alone. For the same
+reason the CR2 degrees of freedom are those of the single-outcome fit,
+repeated for each outcome. In other words, the multi-outcome fit adds
+nothing to the diagonal blocks; what it adds is the off-diagonal blocks,
+which a set of separate fits cannot supply.</p>
+<div class="sourceCode" id="cb11"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb11-1"><a href="#cb11-1" tabindex="-1"></a>d<span class="sc">$</span>y2 <span class="ot">&lt;-</span> d<span class="sc">$</span>x <span class="sc">-</span> d<span class="sc">$</span>z <span class="sc">+</span> d<span class="sc">$</span>inst <span class="sc">*</span> d<span class="sc">$</span>en</span>
+<span id="cb11-2"><a href="#cb11-2" tabindex="-1"></a></span>
+<span id="cb11-3"><a href="#cb11-3" tabindex="-1"></a>mv_vcov <span class="ot">&lt;-</span> <span class="cf">function</span>(fit, type, <span class="at">cluster =</span> <span class="cn">NULL</span>) {</span>
+<span id="cb11-4"><a href="#cb11-4" tabindex="-1"></a>  X <span class="ot">&lt;-</span> <span class="fu">model.matrix</span>(fit)</span>
+<span id="cb11-5"><a href="#cb11-5" tabindex="-1"></a>  E <span class="ot">&lt;-</span> <span class="fu">residuals</span>(fit)</span>
+<span id="cb11-6"><a href="#cb11-6" tabindex="-1"></a>  n <span class="ot">&lt;-</span> <span class="fu">nrow</span>(X)</span>
+<span id="cb11-7"><a href="#cb11-7" tabindex="-1"></a>  k <span class="ot">&lt;-</span> <span class="fu">ncol</span>(X)</span>
+<span id="cb11-8"><a href="#cb11-8" tabindex="-1"></a>  bread <span class="ot">&lt;-</span> <span class="fu">solve</span>(<span class="fu">crossprod</span>(X))</span>
+<span id="cb11-9"><a href="#cb11-9" tabindex="-1"></a>  outer_bread <span class="ot">&lt;-</span> <span class="fu">kronecker</span>(<span class="fu">diag</span>(<span class="fu">ncol</span>(E)), bread)</span>
+<span id="cb11-10"><a href="#cb11-10" tabindex="-1"></a>  <span class="cf">if</span> (type <span class="sc">==</span> <span class="st">&quot;classical&quot;</span>) <span class="fu">return</span>(<span class="fu">kronecker</span>(<span class="fu">crossprod</span>(E) <span class="sc">/</span> (n <span class="sc">-</span> k), bread))</span>
+<span id="cb11-11"><a href="#cb11-11" tabindex="-1"></a>  H <span class="ot">&lt;-</span> X <span class="sc">%*%</span> bread <span class="sc">%*%</span> <span class="fu">t</span>(X)</span>
+<span id="cb11-12"><a href="#cb11-12" tabindex="-1"></a>  h <span class="ot">&lt;-</span> <span class="fu">diag</span>(H)</span>
+<span id="cb11-13"><a href="#cb11-13" tabindex="-1"></a>  omega <span class="ot">&lt;-</span> <span class="cf">switch</span>(type,</span>
+<span id="cb11-14"><a href="#cb11-14" tabindex="-1"></a>    <span class="at">HC0 =</span> <span class="fu">rep</span>(<span class="dv">1</span>, n),</span>
+<span id="cb11-15"><a href="#cb11-15" tabindex="-1"></a>    <span class="at">HC1 =</span> <span class="fu">rep</span>(n <span class="sc">/</span> (n <span class="sc">-</span> k), n),</span>
+<span id="cb11-16"><a href="#cb11-16" tabindex="-1"></a>    <span class="at">HC2 =</span> <span class="dv">1</span> <span class="sc">/</span> (<span class="dv">1</span> <span class="sc">-</span> h),</span>
+<span id="cb11-17"><a href="#cb11-17" tabindex="-1"></a>    <span class="at">HC3 =</span> <span class="dv">1</span> <span class="sc">/</span> (<span class="dv">1</span> <span class="sc">-</span> h)<span class="sc">^</span><span class="dv">2</span></span>
+<span id="cb11-18"><a href="#cb11-18" tabindex="-1"></a>  )</span>
+<span id="cb11-19"><a href="#cb11-19" tabindex="-1"></a>  groups <span class="ot">&lt;-</span> <span class="cf">if</span> (<span class="fu">is.null</span>(cluster)) <span class="fu">as.list</span>(<span class="fu">seq_len</span>(n)) <span class="cf">else</span> <span class="fu">split</span>(<span class="fu">seq_len</span>(n), cluster)</span>
+<span id="cb11-20"><a href="#cb11-20" tabindex="-1"></a>  meat <span class="ot">&lt;-</span> <span class="fu">Reduce</span>(<span class="st">`</span><span class="at">+</span><span class="st">`</span>, <span class="fu">lapply</span>(<span class="fu">seq_along</span>(groups), <span class="cf">function</span>(j) {</span>
+<span id="cb11-21"><a href="#cb11-21" tabindex="-1"></a>    i <span class="ot">&lt;-</span> groups[[j]]</span>
+<span id="cb11-22"><a href="#cb11-22" tabindex="-1"></a>    E_s <span class="ot">&lt;-</span> E[i, , drop <span class="ot">=</span> <span class="cn">FALSE</span>]</span>
+<span id="cb11-23"><a href="#cb11-23" tabindex="-1"></a>    A_E <span class="ot">&lt;-</span> <span class="cf">switch</span>(type,</span>
+<span id="cb11-24"><a href="#cb11-24" tabindex="-1"></a>      <span class="at">CR2 =</span> {</span>
+<span id="cb11-25"><a href="#cb11-25" tabindex="-1"></a>        ev <span class="ot">&lt;-</span> <span class="fu">eigen</span>(<span class="fu">diag</span>(<span class="fu">length</span>(i)) <span class="sc">-</span> H[i, i], <span class="at">symmetric =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb11-26"><a href="#cb11-26" tabindex="-1"></a>        ev<span class="sc">$</span>vectors <span class="sc">%*%</span> <span class="fu">diag</span>(<span class="dv">1</span> <span class="sc">/</span> <span class="fu">sqrt</span>(ev<span class="sc">$</span>values), <span class="fu">length</span>(i)) <span class="sc">%*%</span> <span class="fu">t</span>(ev<span class="sc">$</span>vectors) <span class="sc">%*%</span> E_s</span>
+<span id="cb11-27"><a href="#cb11-27" tabindex="-1"></a>      },</span>
+<span id="cb11-28"><a href="#cb11-28" tabindex="-1"></a>      <span class="at">CR3 =</span> <span class="fu">solve</span>(<span class="fu">diag</span>(<span class="fu">length</span>(i)) <span class="sc">-</span> H[i, i], E_s),</span>
+<span id="cb11-29"><a href="#cb11-29" tabindex="-1"></a>      <span class="cf">if</span> (<span class="fu">is.null</span>(cluster)) E_s <span class="sc">*</span> <span class="fu">sqrt</span>(omega[i]) <span class="cf">else</span> E_s</span>
+<span id="cb11-30"><a href="#cb11-30" tabindex="-1"></a>    )</span>
+<span id="cb11-31"><a href="#cb11-31" tabindex="-1"></a>    <span class="fu">tcrossprod</span>(<span class="fu">as.vector</span>(<span class="fu">crossprod</span>(X[i, , <span class="at">drop =</span> <span class="cn">FALSE</span>], A_E)))</span>
+<span id="cb11-32"><a href="#cb11-32" tabindex="-1"></a>  }))</span>
+<span id="cb11-33"><a href="#cb11-33" tabindex="-1"></a>  outer_bread <span class="sc">%*%</span> meat <span class="sc">%*%</span> outer_bread</span>
+<span id="cb11-34"><a href="#cb11-34" tabindex="-1"></a>}</span></code></pre></div>
+<p><strong>The promise: the multi-outcome variance is the Kronecker form
+above for every <code>se_type</code>, and each outcome’s diagonal block
+is its single-outcome variance.</strong></p>
+<div class="sourceCode" id="cb12"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb12-1"><a href="#cb12-1" tabindex="-1"></a>fit_mv <span class="ot">&lt;-</span> <span class="fu">lm</span>(<span class="fu">cbind</span>(y, y2) <span class="sc">~</span> z <span class="sc">+</span> x, <span class="at">data =</span> d)</span>
+<span id="cb12-2"><a href="#cb12-2" tabindex="-1"></a></span>
+<span id="cb12-3"><a href="#cb12-3" tabindex="-1"></a><span class="fu">rbind</span>(</span>
+<span id="cb12-4"><a href="#cb12-4" tabindex="-1"></a>  <span class="fu">do.call</span>(rbind, <span class="fu">lapply</span>(<span class="fu">c</span>(<span class="st">&quot;classical&quot;</span>, <span class="st">&quot;HC0&quot;</span>, <span class="st">&quot;HC1&quot;</span>, <span class="st">&quot;HC2&quot;</span>, <span class="st">&quot;HC3&quot;</span>), <span class="cf">function</span>(ty) {</span>
+<span id="cb12-5"><a href="#cb12-5" tabindex="-1"></a>    <span class="fu">cbind</span>(<span class="at">se_type =</span> ty,</span>
+<span id="cb12-6"><a href="#cb12-6" tabindex="-1"></a>          <span class="fu">check</span>(<span class="fu">paste0</span>(<span class="st">&quot;lm_robust(cbind(y, y2), se_type = &#39;&quot;</span>, ty, <span class="st">&quot;&#39;)&quot;</span>),</span>
+<span id="cb12-7"><a href="#cb12-7" tabindex="-1"></a>                <span class="fu">lm_robust</span>(<span class="fu">cbind</span>(y, y2) <span class="sc">~</span> z <span class="sc">+</span> x, <span class="at">data =</span> d, <span class="at">se_type =</span> ty)<span class="sc">$</span>vcov,</span>
+<span id="cb12-8"><a href="#cb12-8" tabindex="-1"></a>                <span class="fu">mv_vcov</span>(fit_mv, ty)))</span>
+<span id="cb12-9"><a href="#cb12-9" tabindex="-1"></a>  })),</span>
+<span id="cb12-10"><a href="#cb12-10" tabindex="-1"></a>  <span class="fu">do.call</span>(rbind, <span class="fu">lapply</span>(<span class="fu">c</span>(<span class="st">&quot;CR0&quot;</span>, <span class="st">&quot;CR2&quot;</span>, <span class="st">&quot;CR3&quot;</span>), <span class="cf">function</span>(ty) {</span>
+<span id="cb12-11"><a href="#cb12-11" tabindex="-1"></a>    <span class="fu">cbind</span>(<span class="at">se_type =</span> ty,</span>
+<span id="cb12-12"><a href="#cb12-12" tabindex="-1"></a>          <span class="fu">check</span>(<span class="fu">paste0</span>(<span class="st">&quot;lm_robust(cbind(y, y2), clusters = cl, se_type = &#39;&quot;</span>, ty, <span class="st">&quot;&#39;)&quot;</span>),</span>
+<span id="cb12-13"><a href="#cb12-13" tabindex="-1"></a>                <span class="fu">lm_robust</span>(<span class="fu">cbind</span>(y, y2) <span class="sc">~</span> z <span class="sc">+</span> x, <span class="at">data =</span> d, <span class="at">clusters =</span> cl, <span class="at">se_type =</span> ty)<span class="sc">$</span>vcov,</span>
+<span id="cb12-14"><a href="#cb12-14" tabindex="-1"></a>                <span class="fu">mv_vcov</span>(fit_mv, ty, d<span class="sc">$</span>cl)))</span>
+<span id="cb12-15"><a href="#cb12-15" tabindex="-1"></a>  })),</span>
+<span id="cb12-16"><a href="#cb12-16" tabindex="-1"></a>  <span class="fu">cbind</span>(<span class="at">se_type =</span> <span class="st">&quot;stata&quot;</span>,</span>
+<span id="cb12-17"><a href="#cb12-17" tabindex="-1"></a>        <span class="fu">check</span>(<span class="st">&quot;lm_robust(cbind(y, y2), clusters = cl, se_type = &#39;stata&#39;)&quot;</span>,</span>
+<span id="cb12-18"><a href="#cb12-18" tabindex="-1"></a>              <span class="fu">lm_robust</span>(<span class="fu">cbind</span>(y, y2) <span class="sc">~</span> z <span class="sc">+</span> x, <span class="at">data =</span> d, <span class="at">clusters =</span> cl, <span class="at">se_type =</span> <span class="st">&quot;stata&quot;</span>)<span class="sc">$</span>vcov,</span>
+<span id="cb12-19"><a href="#cb12-19" tabindex="-1"></a>              <span class="fu">mv_vcov</span>(fit_mv, <span class="st">&quot;CR0&quot;</span>, d<span class="sc">$</span>cl) <span class="sc">*</span> (<span class="dv">20</span> <span class="sc">/</span> <span class="dv">19</span>) <span class="sc">*</span> (<span class="dv">99</span> <span class="sc">/</span> <span class="dv">97</span>))),</span>
+<span id="cb12-20"><a href="#cb12-20" tabindex="-1"></a>  <span class="fu">cbind</span>(<span class="at">se_type =</span> <span class="st">&quot;HC2, y2 block&quot;</span>,</span>
+<span id="cb12-21"><a href="#cb12-21" tabindex="-1"></a>        <span class="fu">check</span>(<span class="st">&quot;lm_robust(cbind(y, y2)) y2 block equals lm_robust(y2)&quot;</span>,</span>
+<span id="cb12-22"><a href="#cb12-22" tabindex="-1"></a>              <span class="fu">lm_robust</span>(<span class="fu">cbind</span>(y, y2) <span class="sc">~</span> z <span class="sc">+</span> x, <span class="at">data =</span> d)<span class="sc">$</span>vcov[<span class="dv">4</span><span class="sc">:</span><span class="dv">6</span>, <span class="dv">4</span><span class="sc">:</span><span class="dv">6</span>],</span>
+<span id="cb12-23"><a href="#cb12-23" tabindex="-1"></a>              <span class="fu">lm_robust</span>(y2 <span class="sc">~</span> z <span class="sc">+</span> x, <span class="at">data =</span> d)<span class="sc">$</span>vcov))</span>
+<span id="cb12-24"><a href="#cb12-24" tabindex="-1"></a>)</span>
+<span id="cb12-25"><a href="#cb12-25" tabindex="-1"></a><span class="co">#&gt;          se_type     gap holds</span></span>
+<span id="cb12-26"><a href="#cb12-26" tabindex="-1"></a><span class="co">#&gt; 1      classical 1.2e-16  TRUE</span></span>
+<span id="cb12-27"><a href="#cb12-27" tabindex="-1"></a><span class="co">#&gt; 2            HC0 2.1e-16  TRUE</span></span>
+<span id="cb12-28"><a href="#cb12-28" tabindex="-1"></a><span class="co">#&gt; 3            HC1 2.5e-16  TRUE</span></span>
+<span id="cb12-29"><a href="#cb12-29" tabindex="-1"></a><span class="co">#&gt; 4            HC2 2.2e-16  TRUE</span></span>
+<span id="cb12-30"><a href="#cb12-30" tabindex="-1"></a><span class="co">#&gt; 5            HC3 2.5e-16  TRUE</span></span>
+<span id="cb12-31"><a href="#cb12-31" tabindex="-1"></a><span class="co">#&gt; 6            CR0 2.4e-16  TRUE</span></span>
+<span id="cb12-32"><a href="#cb12-32" tabindex="-1"></a><span class="co">#&gt; 7            CR2 1.7e-16  TRUE</span></span>
+<span id="cb12-33"><a href="#cb12-33" tabindex="-1"></a><span class="co">#&gt; 8            CR3 1.7e-16  TRUE</span></span>
+<span id="cb12-34"><a href="#cb12-34" tabindex="-1"></a><span class="co">#&gt; 9          stata 2.5e-16  TRUE</span></span>
+<span id="cb12-35"><a href="#cb12-35" tabindex="-1"></a><span class="co">#&gt; 10 HC2, y2 block 4.2e-17  TRUE</span></span></code></pre></div>
+</div>
 </div>
 <div id="lm_lin" class="section level1">
 <h1><code>lm_lin</code></h1>
@@ -923,16 +1085,16 @@ weights, clusters, <code>se_type</code>, is
 <p><strong>The promise: it is the Lin specification a user could write
 by hand.</strong> The reference is that specification, written by
 hand.</p>
-<div class="sourceCode" id="cb11"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb11-1"><a href="#cb11-1" tabindex="-1"></a>dd <span class="ot">&lt;-</span> d</span>
-<span id="cb11-2"><a href="#cb11-2" tabindex="-1"></a>dd<span class="sc">$</span>x_c <span class="ot">&lt;-</span> dd<span class="sc">$</span>x <span class="sc">-</span> <span class="fu">mean</span>(dd<span class="sc">$</span>x)</span>
-<span id="cb11-3"><a href="#cb11-3" tabindex="-1"></a>lin  <span class="ot">&lt;-</span> <span class="fu">lm_lin</span>(y <span class="sc">~</span> z, <span class="at">covariates =</span> <span class="sc">~</span> x, <span class="at">data =</span> d)</span>
-<span id="cb11-4"><a href="#cb11-4" tabindex="-1"></a>byhand <span class="ot">&lt;-</span> <span class="fu">lm_robust</span>(y <span class="sc">~</span> z <span class="sc">*</span> x_c, <span class="at">data =</span> dd)</span>
-<span id="cb11-5"><a href="#cb11-5" tabindex="-1"></a></span>
-<span id="cb11-6"><a href="#cb11-6" tabindex="-1"></a><span class="fu">check</span>(<span class="st">&quot;lm_lin()&quot;</span>,</span>
-<span id="cb11-7"><a href="#cb11-7" tabindex="-1"></a>      <span class="fu">c</span>(<span class="fu">coef</span>(lin)[[<span class="st">&quot;z&quot;</span>]], lin<span class="sc">$</span>std.error[[<span class="st">&quot;z&quot;</span>]]),</span>
-<span id="cb11-8"><a href="#cb11-8" tabindex="-1"></a>      <span class="fu">c</span>(<span class="fu">coef</span>(byhand)[[<span class="st">&quot;z&quot;</span>]], byhand<span class="sc">$</span>std.error[[<span class="st">&quot;z&quot;</span>]]))</span>
-<span id="cb11-9"><a href="#cb11-9" tabindex="-1"></a><span class="co">#&gt;       gap holds</span></span>
-<span id="cb11-10"><a href="#cb11-10" tabindex="-1"></a><span class="co">#&gt; 1 1.1e-16  TRUE</span></span></code></pre></div>
+<div class="sourceCode" id="cb13"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb13-1"><a href="#cb13-1" tabindex="-1"></a>dd <span class="ot">&lt;-</span> d</span>
+<span id="cb13-2"><a href="#cb13-2" tabindex="-1"></a>dd<span class="sc">$</span>x_c <span class="ot">&lt;-</span> dd<span class="sc">$</span>x <span class="sc">-</span> <span class="fu">mean</span>(dd<span class="sc">$</span>x)</span>
+<span id="cb13-3"><a href="#cb13-3" tabindex="-1"></a>lin  <span class="ot">&lt;-</span> <span class="fu">lm_lin</span>(y <span class="sc">~</span> z, <span class="at">covariates =</span> <span class="sc">~</span> x, <span class="at">data =</span> d)</span>
+<span id="cb13-4"><a href="#cb13-4" tabindex="-1"></a>byhand <span class="ot">&lt;-</span> <span class="fu">lm_robust</span>(y <span class="sc">~</span> z <span class="sc">*</span> x_c, <span class="at">data =</span> dd)</span>
+<span id="cb13-5"><a href="#cb13-5" tabindex="-1"></a></span>
+<span id="cb13-6"><a href="#cb13-6" tabindex="-1"></a><span class="fu">check</span>(<span class="st">&quot;lm_lin()&quot;</span>,</span>
+<span id="cb13-7"><a href="#cb13-7" tabindex="-1"></a>      <span class="fu">c</span>(<span class="fu">coef</span>(lin)[[<span class="st">&quot;z&quot;</span>]], lin<span class="sc">$</span>std.error[[<span class="st">&quot;z&quot;</span>]]),</span>
+<span id="cb13-8"><a href="#cb13-8" tabindex="-1"></a>      <span class="fu">c</span>(<span class="fu">coef</span>(byhand)[[<span class="st">&quot;z&quot;</span>]], byhand<span class="sc">$</span>std.error[[<span class="st">&quot;z&quot;</span>]]))</span>
+<span id="cb13-9"><a href="#cb13-9" tabindex="-1"></a><span class="co">#&gt;       gap holds</span></span>
+<span id="cb13-10"><a href="#cb13-10" tabindex="-1"></a><span class="co">#&gt; 1 1.1e-16  TRUE</span></span></code></pre></div>
 </div>
 <div id="iv_robust" class="section level1">
 <h1><code>iv_robust</code></h1>
@@ -953,16 +1115,16 @@ as in <code>lm_robust()</code>, by rescaling before estimation.</p>
 <p><strong>The promise: the point estimates are two-stage least
 squares.</strong> The reference is the two stages, run as two
 stages.</p>
-<div class="sourceCode" id="cb12"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb12-1"><a href="#cb12-1" tabindex="-1"></a>tsls_coef <span class="ot">&lt;-</span> <span class="cf">function</span>(y, X, Z) {</span>
-<span id="cb12-2"><a href="#cb12-2" tabindex="-1"></a>  xhat <span class="ot">&lt;-</span> Z <span class="sc">%*%</span> <span class="fu">solve</span>(<span class="fu">crossprod</span>(Z), <span class="fu">crossprod</span>(Z, X))</span>
-<span id="cb12-3"><a href="#cb12-3" tabindex="-1"></a>  <span class="fu">as.vector</span>(<span class="fu">solve</span>(<span class="fu">crossprod</span>(xhat), <span class="fu">crossprod</span>(xhat, y)))</span>
-<span id="cb12-4"><a href="#cb12-4" tabindex="-1"></a>}</span>
-<span id="cb12-5"><a href="#cb12-5" tabindex="-1"></a></span>
-<span id="cb12-6"><a href="#cb12-6" tabindex="-1"></a><span class="fu">check</span>(<span class="st">&quot;iv_robust()&quot;</span>,</span>
-<span id="cb12-7"><a href="#cb12-7" tabindex="-1"></a>      <span class="fu">unname</span>(<span class="fu">coef</span>(<span class="fu">iv_robust</span>(y <span class="sc">~</span> en <span class="sc">+</span> x <span class="sc">|</span> inst <span class="sc">+</span> x, <span class="at">data =</span> d))),</span>
-<span id="cb12-8"><a href="#cb12-8" tabindex="-1"></a>      <span class="fu">tsls_coef</span>(d<span class="sc">$</span>y, <span class="fu">model.matrix</span>(<span class="sc">~</span> en <span class="sc">+</span> x, d), <span class="fu">model.matrix</span>(<span class="sc">~</span> inst <span class="sc">+</span> x, d)))</span>
-<span id="cb12-9"><a href="#cb12-9" tabindex="-1"></a><span class="co">#&gt;       gap holds</span></span>
-<span id="cb12-10"><a href="#cb12-10" tabindex="-1"></a><span class="co">#&gt; 1 1.3e-15  TRUE</span></span></code></pre></div>
+<div class="sourceCode" id="cb14"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb14-1"><a href="#cb14-1" tabindex="-1"></a>tsls_coef <span class="ot">&lt;-</span> <span class="cf">function</span>(y, X, Z) {</span>
+<span id="cb14-2"><a href="#cb14-2" tabindex="-1"></a>  xhat <span class="ot">&lt;-</span> Z <span class="sc">%*%</span> <span class="fu">solve</span>(<span class="fu">crossprod</span>(Z), <span class="fu">crossprod</span>(Z, X))</span>
+<span id="cb14-3"><a href="#cb14-3" tabindex="-1"></a>  <span class="fu">as.vector</span>(<span class="fu">solve</span>(<span class="fu">crossprod</span>(xhat), <span class="fu">crossprod</span>(xhat, y)))</span>
+<span id="cb14-4"><a href="#cb14-4" tabindex="-1"></a>}</span>
+<span id="cb14-5"><a href="#cb14-5" tabindex="-1"></a></span>
+<span id="cb14-6"><a href="#cb14-6" tabindex="-1"></a><span class="fu">check</span>(<span class="st">&quot;iv_robust()&quot;</span>,</span>
+<span id="cb14-7"><a href="#cb14-7" tabindex="-1"></a>      <span class="fu">unname</span>(<span class="fu">coef</span>(<span class="fu">iv_robust</span>(y <span class="sc">~</span> en <span class="sc">+</span> x <span class="sc">|</span> inst <span class="sc">+</span> x, <span class="at">data =</span> d))),</span>
+<span id="cb14-8"><a href="#cb14-8" tabindex="-1"></a>      <span class="fu">tsls_coef</span>(d<span class="sc">$</span>y, <span class="fu">model.matrix</span>(<span class="sc">~</span> en <span class="sc">+</span> x, d), <span class="fu">model.matrix</span>(<span class="sc">~</span> inst <span class="sc">+</span> x, d)))</span>
+<span id="cb14-9"><a href="#cb14-9" tabindex="-1"></a><span class="co">#&gt;       gap holds</span></span>
+<span id="cb14-10"><a href="#cb14-10" tabindex="-1"></a><span class="co">#&gt; 1 1.3e-15  TRUE</span></span></code></pre></div>
 </div>
 <div id="variance" class="section level2">
 <h2>Variance</h2>
@@ -1087,15 +1249,15 @@ the fit’s residual degrees of freedom, returned in the
 it.</p>
 <p><strong>The promise: a linear hypothesis is the delta method on the
 fit.</strong></p>
-<div class="sourceCode" id="cb13"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb13-1"><a href="#cb13-1" tabindex="-1"></a>fit <span class="ot">&lt;-</span> <span class="fu">lm_robust</span>(y <span class="sc">~</span> z <span class="sc">+</span> x, <span class="at">data =</span> d)</span>
-<span id="cb13-2"><a href="#cb13-2" tabindex="-1"></a>lh <span class="ot">&lt;-</span> <span class="fu">lh_robust</span>(y <span class="sc">~</span> z <span class="sc">+</span> x, <span class="at">data =</span> d, <span class="at">linear_hypothesis =</span> <span class="st">&quot;z + x = 0&quot;</span>)</span>
-<span id="cb13-3"><a href="#cb13-3" tabindex="-1"></a>a <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="dv">0</span>, <span class="dv">1</span>, <span class="dv">1</span>)</span>
-<span id="cb13-4"><a href="#cb13-4" tabindex="-1"></a></span>
-<span id="cb13-5"><a href="#cb13-5" tabindex="-1"></a><span class="fu">check</span>(<span class="st">&quot;lh_robust()&quot;</span>,</span>
-<span id="cb13-6"><a href="#cb13-6" tabindex="-1"></a>      <span class="fu">c</span>(lh<span class="sc">$</span>lh<span class="sc">$</span>coefficients[[<span class="dv">1</span>]], lh<span class="sc">$</span>lh<span class="sc">$</span>std.error[[<span class="dv">1</span>]]),</span>
-<span id="cb13-7"><a href="#cb13-7" tabindex="-1"></a>      <span class="fu">c</span>(<span class="fu">sum</span>(a <span class="sc">*</span> <span class="fu">coef</span>(fit)), <span class="fu">sqrt</span>(<span class="fu">drop</span>(<span class="fu">t</span>(a) <span class="sc">%*%</span> fit<span class="sc">$</span>vcov <span class="sc">%*%</span> a))))</span>
-<span id="cb13-8"><a href="#cb13-8" tabindex="-1"></a><span class="co">#&gt;       gap holds</span></span>
-<span id="cb13-9"><a href="#cb13-9" tabindex="-1"></a><span class="co">#&gt; 1 0.0e+00  TRUE</span></span></code></pre></div>
+<div class="sourceCode" id="cb15"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb15-1"><a href="#cb15-1" tabindex="-1"></a>fit <span class="ot">&lt;-</span> <span class="fu">lm_robust</span>(y <span class="sc">~</span> z <span class="sc">+</span> x, <span class="at">data =</span> d)</span>
+<span id="cb15-2"><a href="#cb15-2" tabindex="-1"></a>lh <span class="ot">&lt;-</span> <span class="fu">lh_robust</span>(y <span class="sc">~</span> z <span class="sc">+</span> x, <span class="at">data =</span> d, <span class="at">linear_hypothesis =</span> <span class="st">&quot;z + x = 0&quot;</span>)</span>
+<span id="cb15-3"><a href="#cb15-3" tabindex="-1"></a>a <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="dv">0</span>, <span class="dv">1</span>, <span class="dv">1</span>)</span>
+<span id="cb15-4"><a href="#cb15-4" tabindex="-1"></a></span>
+<span id="cb15-5"><a href="#cb15-5" tabindex="-1"></a><span class="fu">check</span>(<span class="st">&quot;lh_robust()&quot;</span>,</span>
+<span id="cb15-6"><a href="#cb15-6" tabindex="-1"></a>      <span class="fu">c</span>(lh<span class="sc">$</span>lh<span class="sc">$</span>coefficients[[<span class="dv">1</span>]], lh<span class="sc">$</span>lh<span class="sc">$</span>std.error[[<span class="dv">1</span>]]),</span>
+<span id="cb15-7"><a href="#cb15-7" tabindex="-1"></a>      <span class="fu">c</span>(<span class="fu">sum</span>(a <span class="sc">*</span> <span class="fu">coef</span>(fit)), <span class="fu">sqrt</span>(<span class="fu">drop</span>(<span class="fu">t</span>(a) <span class="sc">%*%</span> fit<span class="sc">$</span>vcov <span class="sc">%*%</span> a))))</span>
+<span id="cb15-8"><a href="#cb15-8" tabindex="-1"></a><span class="co">#&gt;       gap holds</span></span>
+<span id="cb15-9"><a href="#cb15-9" tabindex="-1"></a><span class="co">#&gt; 1 0.0e+00  TRUE</span></span></code></pre></div>
 </div>
 <div id="difference_in_means" class="section level1">
 <h1><code>difference_in_means</code></h1>
@@ -1173,14 +1335,14 @@ outcome on the treatment indicator, which is <span class="citation">Samii and Ar
 reason HC2 is the package default.</p>
 <p><strong>The promise: for a two-arm design it is
 <code>lm_robust()</code> at HC2.</strong></p>
-<div class="sourceCode" id="cb14"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb14-1"><a href="#cb14-1" tabindex="-1"></a>dim_fit <span class="ot">&lt;-</span> <span class="fu">difference_in_means</span>(y <span class="sc">~</span> z, <span class="at">data =</span> d)</span>
-<span id="cb14-2"><a href="#cb14-2" tabindex="-1"></a>ols <span class="ot">&lt;-</span> <span class="fu">lm_robust</span>(y <span class="sc">~</span> z, <span class="at">data =</span> d, <span class="at">se_type =</span> <span class="st">&quot;HC2&quot;</span>)</span>
-<span id="cb14-3"><a href="#cb14-3" tabindex="-1"></a></span>
-<span id="cb14-4"><a href="#cb14-4" tabindex="-1"></a><span class="fu">check</span>(<span class="st">&quot;difference_in_means()&quot;</span>,</span>
-<span id="cb14-5"><a href="#cb14-5" tabindex="-1"></a>      <span class="fu">c</span>(dim_fit<span class="sc">$</span>coefficients[[<span class="st">&quot;z&quot;</span>]], dim_fit<span class="sc">$</span>std.error[[<span class="st">&quot;z&quot;</span>]]),</span>
-<span id="cb14-6"><a href="#cb14-6" tabindex="-1"></a>      <span class="fu">c</span>(ols<span class="sc">$</span>coefficients[[<span class="st">&quot;z&quot;</span>]], ols<span class="sc">$</span>std.error[[<span class="st">&quot;z&quot;</span>]]))</span>
-<span id="cb14-7"><a href="#cb14-7" tabindex="-1"></a><span class="co">#&gt;       gap holds</span></span>
-<span id="cb14-8"><a href="#cb14-8" tabindex="-1"></a><span class="co">#&gt; 1 4.9e-16  TRUE</span></span></code></pre></div>
+<div class="sourceCode" id="cb16"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb16-1"><a href="#cb16-1" tabindex="-1"></a>dim_fit <span class="ot">&lt;-</span> <span class="fu">difference_in_means</span>(y <span class="sc">~</span> z, <span class="at">data =</span> d)</span>
+<span id="cb16-2"><a href="#cb16-2" tabindex="-1"></a>ols <span class="ot">&lt;-</span> <span class="fu">lm_robust</span>(y <span class="sc">~</span> z, <span class="at">data =</span> d, <span class="at">se_type =</span> <span class="st">&quot;HC2&quot;</span>)</span>
+<span id="cb16-3"><a href="#cb16-3" tabindex="-1"></a></span>
+<span id="cb16-4"><a href="#cb16-4" tabindex="-1"></a><span class="fu">check</span>(<span class="st">&quot;difference_in_means()&quot;</span>,</span>
+<span id="cb16-5"><a href="#cb16-5" tabindex="-1"></a>      <span class="fu">c</span>(dim_fit<span class="sc">$</span>coefficients[[<span class="st">&quot;z&quot;</span>]], dim_fit<span class="sc">$</span>std.error[[<span class="st">&quot;z&quot;</span>]]),</span>
+<span id="cb16-6"><a href="#cb16-6" tabindex="-1"></a>      <span class="fu">c</span>(ols<span class="sc">$</span>coefficients[[<span class="st">&quot;z&quot;</span>]], ols<span class="sc">$</span>std.error[[<span class="st">&quot;z&quot;</span>]]))</span>
+<span id="cb16-7"><a href="#cb16-7" tabindex="-1"></a><span class="co">#&gt;       gap holds</span></span>
+<span id="cb16-8"><a href="#cb16-8" tabindex="-1"></a><span class="co">#&gt; 1 4.9e-16  TRUE</span></span></code></pre></div>
 </div>
 <div id="variance-for-blocked-designs" class="section level2">
 <h2>Variance for blocked designs</h2>
@@ -1247,22 +1409,22 @@ estimable and to <span class="math inline">\(J - 1\)</span> when every
 block has a singleton arm, matching what each literature uses on its
 own.</p>
 <p><code>design</code> reports which case applied.</p>
-<div class="sourceCode" id="cb15"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb15-1"><a href="#cb15-1" tabindex="-1"></a>blocked <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(<span class="at">bl =</span> <span class="fu">rep</span>(<span class="dv">1</span><span class="sc">:</span><span class="dv">10</span>, <span class="at">each =</span> <span class="dv">10</span>),</span>
-<span id="cb15-2"><a href="#cb15-2" tabindex="-1"></a>                      <span class="at">z =</span> <span class="fu">rep</span>(<span class="fu">rep</span>(<span class="dv">0</span><span class="sc">:</span><span class="dv">1</span>, <span class="at">each =</span> <span class="dv">5</span>), <span class="at">times =</span> <span class="dv">10</span>))</span>
-<span id="cb15-3"><a href="#cb15-3" tabindex="-1"></a>blocked<span class="sc">$</span>y <span class="ot">&lt;-</span> <span class="fu">rnorm</span>(<span class="dv">100</span>) <span class="sc">+</span> <span class="fl">0.3</span> <span class="sc">*</span> blocked<span class="sc">$</span>z</span>
-<span id="cb15-4"><a href="#cb15-4" tabindex="-1"></a><span class="fu">difference_in_means</span>(y <span class="sc">~</span> z, <span class="at">data =</span> blocked, <span class="at">blocks =</span> bl)<span class="sc">$</span>design</span>
-<span id="cb15-5"><a href="#cb15-5" tabindex="-1"></a><span class="co">#&gt; [1] &quot;Blocked&quot;</span></span>
-<span id="cb15-6"><a href="#cb15-6" tabindex="-1"></a></span>
-<span id="cb15-7"><a href="#cb15-7" tabindex="-1"></a>pairs <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(<span class="at">bl =</span> <span class="fu">rep</span>(<span class="dv">1</span><span class="sc">:</span><span class="dv">50</span>, <span class="at">each =</span> <span class="dv">2</span>), <span class="at">z =</span> <span class="fu">rep</span>(<span class="fu">c</span>(<span class="dv">0</span>, <span class="dv">1</span>), <span class="dv">50</span>))</span>
-<span id="cb15-8"><a href="#cb15-8" tabindex="-1"></a>pairs<span class="sc">$</span>y <span class="ot">&lt;-</span> <span class="fu">rnorm</span>(<span class="dv">100</span>) <span class="sc">+</span> <span class="fl">0.3</span> <span class="sc">*</span> pairs<span class="sc">$</span>z</span>
-<span id="cb15-9"><a href="#cb15-9" tabindex="-1"></a><span class="fu">difference_in_means</span>(y <span class="sc">~</span> z, <span class="at">data =</span> pairs, <span class="at">blocks =</span> bl)<span class="sc">$</span>design</span>
-<span id="cb15-10"><a href="#cb15-10" tabindex="-1"></a><span class="co">#&gt; [1] &quot;Matched-pair&quot;</span></span>
-<span id="cb15-11"><a href="#cb15-11" tabindex="-1"></a></span>
-<span id="cb15-12"><a href="#cb15-12" tabindex="-1"></a><span class="co"># Both kinds of block in one design: 1.x applied the matched-pairs estimator</span></span>
-<span id="cb15-13"><a href="#cb15-13" tabindex="-1"></a><span class="co"># to all of it, after a warning.</span></span>
-<span id="cb15-14"><a href="#cb15-14" tabindex="-1"></a>hybrid <span class="ot">&lt;-</span> <span class="fu">rbind</span>(blocked, <span class="fu">transform</span>(pairs, <span class="at">bl =</span> bl <span class="sc">+</span> <span class="dv">100</span>))</span>
-<span id="cb15-15"><a href="#cb15-15" tabindex="-1"></a><span class="fu">difference_in_means</span>(y <span class="sc">~</span> z, <span class="at">data =</span> hybrid, <span class="at">blocks =</span> bl)<span class="sc">$</span>design</span>
-<span id="cb15-16"><a href="#cb15-16" tabindex="-1"></a><span class="co">#&gt; [1] &quot;Hybrid blocked&quot;</span></span></code></pre></div>
+<div class="sourceCode" id="cb17"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb17-1"><a href="#cb17-1" tabindex="-1"></a>blocked <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(<span class="at">bl =</span> <span class="fu">rep</span>(<span class="dv">1</span><span class="sc">:</span><span class="dv">10</span>, <span class="at">each =</span> <span class="dv">10</span>),</span>
+<span id="cb17-2"><a href="#cb17-2" tabindex="-1"></a>                      <span class="at">z =</span> <span class="fu">rep</span>(<span class="fu">rep</span>(<span class="dv">0</span><span class="sc">:</span><span class="dv">1</span>, <span class="at">each =</span> <span class="dv">5</span>), <span class="at">times =</span> <span class="dv">10</span>))</span>
+<span id="cb17-3"><a href="#cb17-3" tabindex="-1"></a>blocked<span class="sc">$</span>y <span class="ot">&lt;-</span> <span class="fu">rnorm</span>(<span class="dv">100</span>) <span class="sc">+</span> <span class="fl">0.3</span> <span class="sc">*</span> blocked<span class="sc">$</span>z</span>
+<span id="cb17-4"><a href="#cb17-4" tabindex="-1"></a><span class="fu">difference_in_means</span>(y <span class="sc">~</span> z, <span class="at">data =</span> blocked, <span class="at">blocks =</span> bl)<span class="sc">$</span>design</span>
+<span id="cb17-5"><a href="#cb17-5" tabindex="-1"></a><span class="co">#&gt; [1] &quot;Blocked&quot;</span></span>
+<span id="cb17-6"><a href="#cb17-6" tabindex="-1"></a></span>
+<span id="cb17-7"><a href="#cb17-7" tabindex="-1"></a>pairs <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(<span class="at">bl =</span> <span class="fu">rep</span>(<span class="dv">1</span><span class="sc">:</span><span class="dv">50</span>, <span class="at">each =</span> <span class="dv">2</span>), <span class="at">z =</span> <span class="fu">rep</span>(<span class="fu">c</span>(<span class="dv">0</span>, <span class="dv">1</span>), <span class="dv">50</span>))</span>
+<span id="cb17-8"><a href="#cb17-8" tabindex="-1"></a>pairs<span class="sc">$</span>y <span class="ot">&lt;-</span> <span class="fu">rnorm</span>(<span class="dv">100</span>) <span class="sc">+</span> <span class="fl">0.3</span> <span class="sc">*</span> pairs<span class="sc">$</span>z</span>
+<span id="cb17-9"><a href="#cb17-9" tabindex="-1"></a><span class="fu">difference_in_means</span>(y <span class="sc">~</span> z, <span class="at">data =</span> pairs, <span class="at">blocks =</span> bl)<span class="sc">$</span>design</span>
+<span id="cb17-10"><a href="#cb17-10" tabindex="-1"></a><span class="co">#&gt; [1] &quot;Matched-pair&quot;</span></span>
+<span id="cb17-11"><a href="#cb17-11" tabindex="-1"></a></span>
+<span id="cb17-12"><a href="#cb17-12" tabindex="-1"></a><span class="co"># Both kinds of block in one design: 1.x applied the matched-pairs estimator</span></span>
+<span id="cb17-13"><a href="#cb17-13" tabindex="-1"></a><span class="co"># to all of it, after a warning.</span></span>
+<span id="cb17-14"><a href="#cb17-14" tabindex="-1"></a>hybrid <span class="ot">&lt;-</span> <span class="fu">rbind</span>(blocked, <span class="fu">transform</span>(pairs, <span class="at">bl =</span> bl <span class="sc">+</span> <span class="dv">100</span>))</span>
+<span id="cb17-15"><a href="#cb17-15" tabindex="-1"></a><span class="fu">difference_in_means</span>(y <span class="sc">~</span> z, <span class="at">data =</span> hybrid, <span class="at">blocks =</span> bl)<span class="sc">$</span>design</span>
+<span id="cb17-16"><a href="#cb17-16" tabindex="-1"></a><span class="co">#&gt; [1] &quot;Hybrid blocked&quot;</span></span></code></pre></div>
 </div>
 <div id="what-is-refused" class="section level2">
 <h2>What is refused</h2>
@@ -1320,16 +1482,16 @@ whose size does not match <code>nrow(data)</code> is an error rather
 than a silent misalignment.</p>
 <p><strong>The promise: the estimate is the Horvitz-Thompson
 estimator.</strong> Two lines is the whole definition.</p>
-<div class="sourceCode" id="cb16"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb16-1"><a href="#cb16-1" tabindex="-1"></a>ht_estimate <span class="ot">&lt;-</span> <span class="cf">function</span>(y, z, pr) {</span>
-<span id="cb16-2"><a href="#cb16-2" tabindex="-1"></a>  <span class="fu">mean</span>(y <span class="sc">*</span> z <span class="sc">/</span> pr) <span class="sc">-</span> <span class="fu">mean</span>(y <span class="sc">*</span> (<span class="dv">1</span> <span class="sc">-</span> z) <span class="sc">/</span> (<span class="dv">1</span> <span class="sc">-</span> pr))</span>
-<span id="cb16-3"><a href="#cb16-3" tabindex="-1"></a>}</span>
-<span id="cb16-4"><a href="#cb16-4" tabindex="-1"></a></span>
-<span id="cb16-5"><a href="#cb16-5" tabindex="-1"></a>pr <span class="ot">&lt;-</span> <span class="fu">rep</span>(<span class="fl">0.5</span>, N)</span>
-<span id="cb16-6"><a href="#cb16-6" tabindex="-1"></a><span class="fu">check</span>(<span class="st">&quot;horvitz_thompson()&quot;</span>,</span>
-<span id="cb16-7"><a href="#cb16-7" tabindex="-1"></a>      <span class="fu">horvitz_thompson</span>(y <span class="sc">~</span> z, <span class="at">data =</span> d, <span class="at">condition_prs =</span> pr)<span class="sc">$</span>coefficients[[<span class="dv">1</span>]],</span>
-<span id="cb16-8"><a href="#cb16-8" tabindex="-1"></a>      <span class="fu">ht_estimate</span>(d<span class="sc">$</span>y, d<span class="sc">$</span>z, pr))</span>
-<span id="cb16-9"><a href="#cb16-9" tabindex="-1"></a><span class="co">#&gt;       gap holds</span></span>
-<span id="cb16-10"><a href="#cb16-10" tabindex="-1"></a><span class="co">#&gt; 1 2.5e-16  TRUE</span></span></code></pre></div>
+<div class="sourceCode" id="cb18"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb18-1"><a href="#cb18-1" tabindex="-1"></a>ht_estimate <span class="ot">&lt;-</span> <span class="cf">function</span>(y, z, pr) {</span>
+<span id="cb18-2"><a href="#cb18-2" tabindex="-1"></a>  <span class="fu">mean</span>(y <span class="sc">*</span> z <span class="sc">/</span> pr) <span class="sc">-</span> <span class="fu">mean</span>(y <span class="sc">*</span> (<span class="dv">1</span> <span class="sc">-</span> z) <span class="sc">/</span> (<span class="dv">1</span> <span class="sc">-</span> pr))</span>
+<span id="cb18-3"><a href="#cb18-3" tabindex="-1"></a>}</span>
+<span id="cb18-4"><a href="#cb18-4" tabindex="-1"></a></span>
+<span id="cb18-5"><a href="#cb18-5" tabindex="-1"></a>pr <span class="ot">&lt;-</span> <span class="fu">rep</span>(<span class="fl">0.5</span>, N)</span>
+<span id="cb18-6"><a href="#cb18-6" tabindex="-1"></a><span class="fu">check</span>(<span class="st">&quot;horvitz_thompson()&quot;</span>,</span>
+<span id="cb18-7"><a href="#cb18-7" tabindex="-1"></a>      <span class="fu">horvitz_thompson</span>(y <span class="sc">~</span> z, <span class="at">data =</span> d, <span class="at">condition_prs =</span> pr)<span class="sc">$</span>coefficients[[<span class="dv">1</span>]],</span>
+<span id="cb18-8"><a href="#cb18-8" tabindex="-1"></a>      <span class="fu">ht_estimate</span>(d<span class="sc">$</span>y, d<span class="sc">$</span>z, pr))</span>
+<span id="cb18-9"><a href="#cb18-9" tabindex="-1"></a><span class="co">#&gt;       gap holds</span></span>
+<span id="cb18-10"><a href="#cb18-10" tabindex="-1"></a><span class="co">#&gt; 1 2.5e-16  TRUE</span></span></code></pre></div>
 </div>
 <div id="variance-1" class="section level2">
 <h2>Variance</h2>
@@ -1359,14 +1521,14 @@ is zero, and the bound collapses to</p>
 <p>Which is short enough to check directly, and it is the variance the
 estimate above was reported with, since a bare probability vector says
 nothing about dependence between units.</p>
-<div class="sourceCode" id="cb17"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb17-1"><a href="#cb17-1" tabindex="-1"></a>Y1 <span class="ot">&lt;-</span> d<span class="sc">$</span>y[d<span class="sc">$</span>z <span class="sc">==</span> <span class="dv">1</span>] <span class="sc">/</span> <span class="fl">0.5</span></span>
-<span id="cb17-2"><a href="#cb17-2" tabindex="-1"></a>Y0 <span class="ot">&lt;-</span> d<span class="sc">$</span>y[d<span class="sc">$</span>z <span class="sc">==</span> <span class="dv">0</span>] <span class="sc">/</span> <span class="fl">0.5</span></span>
-<span id="cb17-3"><a href="#cb17-3" tabindex="-1"></a></span>
-<span id="cb17-4"><a href="#cb17-4" tabindex="-1"></a><span class="fu">check</span>(<span class="st">&quot;horvitz_thompson() variance, simple randomization&quot;</span>,</span>
-<span id="cb17-5"><a href="#cb17-5" tabindex="-1"></a>      <span class="fu">horvitz_thompson</span>(y <span class="sc">~</span> z, <span class="at">data =</span> d, <span class="at">condition_prs =</span> pr)<span class="sc">$</span>std.error[[<span class="dv">1</span>]],</span>
-<span id="cb17-6"><a href="#cb17-6" tabindex="-1"></a>      <span class="fu">sqrt</span>((<span class="fu">sum</span>(Y1<span class="sc">^</span><span class="dv">2</span>) <span class="sc">+</span> <span class="fu">sum</span>(Y0<span class="sc">^</span><span class="dv">2</span>)) <span class="sc">/</span> N<span class="sc">^</span><span class="dv">2</span>))</span>
-<span id="cb17-7"><a href="#cb17-7" tabindex="-1"></a><span class="co">#&gt;       gap holds</span></span>
-<span id="cb17-8"><a href="#cb17-8" tabindex="-1"></a><span class="co">#&gt; 1 0.0e+00  TRUE</span></span></code></pre></div>
+<div class="sourceCode" id="cb19"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb19-1"><a href="#cb19-1" tabindex="-1"></a>Y1 <span class="ot">&lt;-</span> d<span class="sc">$</span>y[d<span class="sc">$</span>z <span class="sc">==</span> <span class="dv">1</span>] <span class="sc">/</span> <span class="fl">0.5</span></span>
+<span id="cb19-2"><a href="#cb19-2" tabindex="-1"></a>Y0 <span class="ot">&lt;-</span> d<span class="sc">$</span>y[d<span class="sc">$</span>z <span class="sc">==</span> <span class="dv">0</span>] <span class="sc">/</span> <span class="fl">0.5</span></span>
+<span id="cb19-3"><a href="#cb19-3" tabindex="-1"></a></span>
+<span id="cb19-4"><a href="#cb19-4" tabindex="-1"></a><span class="fu">check</span>(<span class="st">&quot;horvitz_thompson() variance, simple randomization&quot;</span>,</span>
+<span id="cb19-5"><a href="#cb19-5" tabindex="-1"></a>      <span class="fu">horvitz_thompson</span>(y <span class="sc">~</span> z, <span class="at">data =</span> d, <span class="at">condition_prs =</span> pr)<span class="sc">$</span>std.error[[<span class="dv">1</span>]],</span>
+<span id="cb19-6"><a href="#cb19-6" tabindex="-1"></a>      <span class="fu">sqrt</span>((<span class="fu">sum</span>(Y1<span class="sc">^</span><span class="dv">2</span>) <span class="sc">+</span> <span class="fu">sum</span>(Y0<span class="sc">^</span><span class="dv">2</span>)) <span class="sc">/</span> N<span class="sc">^</span><span class="dv">2</span>))</span>
+<span id="cb19-7"><a href="#cb19-7" tabindex="-1"></a><span class="co">#&gt;       gap holds</span></span>
+<span id="cb19-8"><a href="#cb19-8" tabindex="-1"></a><span class="co">#&gt; 1 0.0e+00  TRUE</span></span></code></pre></div>
 <p><strong>Complete randomization.</strong> With <span class="math inline">\(n\)</span> units of which <span class="math inline">\(m_1\)</span> go to condition 1 and <span class="math inline">\(m_0\)</span> to condition 0, exchangeability gives
 the joint probabilities in closed form, <span class="math inline">\(\pi_{11} = m_1(m_1-1)/(n(n-1))\)</span> and so on,
 so <span class="math inline">\(A_{ij}\)</span> takes only three
@@ -1430,22 +1592,22 @@ and exact only for Bernoulli assignment. For a complete or blocked
 design it overstates the uncertainty.</p>
 <p>In 1.x the same distinction existed but was buried in which
 combination of five arguments happened to be supplied.</p>
-<div class="sourceCode" id="cb18"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb18-1"><a href="#cb18-1" tabindex="-1"></a><span class="fu">library</span>(randomizr)</span>
-<span id="cb18-2"><a href="#cb18-2" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">2</span>)</span>
-<span id="cb18-3"><a href="#cb18-3" tabindex="-1"></a>decl <span class="ot">&lt;-</span> <span class="fu">declare_ra</span>(<span class="at">blocks =</span> <span class="fu">rep</span>(<span class="fu">c</span>(<span class="st">&quot;a&quot;</span>, <span class="st">&quot;b&quot;</span>, <span class="st">&quot;c&quot;</span>, <span class="st">&quot;d&quot;</span>), <span class="at">each =</span> <span class="dv">50</span>), <span class="at">prob =</span> <span class="fl">0.4</span>)</span>
-<span id="cb18-4"><a href="#cb18-4" tabindex="-1"></a>Z <span class="ot">&lt;-</span> <span class="fu">conduct_ra</span>(decl)</span>
-<span id="cb18-5"><a href="#cb18-5" tabindex="-1"></a>dat_ht <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(<span class="at">Y =</span> <span class="fu">rnorm</span>(<span class="dv">200</span>) <span class="sc">+</span> <span class="fl">0.5</span> <span class="sc">*</span> Z, <span class="at">Z =</span> Z)</span>
-<span id="cb18-6"><a href="#cb18-6" tabindex="-1"></a></span>
-<span id="cb18-7"><a href="#cb18-7" tabindex="-1"></a><span class="co"># The design-aware variance</span></span>
-<span id="cb18-8"><a href="#cb18-8" tabindex="-1"></a><span class="fu">horvitz_thompson</span>(Y <span class="sc">~</span> Z, <span class="at">data =</span> dat_ht, <span class="at">condition_prs =</span> decl)<span class="sc">$</span>std.error</span>
-<span id="cb18-9"><a href="#cb18-9" tabindex="-1"></a><span class="co">#&gt;      1 </span></span>
-<span id="cb18-10"><a href="#cb18-10" tabindex="-1"></a><span class="co">#&gt; 0.1414</span></span>
-<span id="cb18-11"><a href="#cb18-11" tabindex="-1"></a></span>
-<span id="cb18-12"><a href="#cb18-12" tabindex="-1"></a><span class="co"># The conservative bound, from the marginals alone</span></span>
-<span id="cb18-13"><a href="#cb18-13" tabindex="-1"></a><span class="fu">horvitz_thompson</span>(Y <span class="sc">~</span> Z, <span class="at">data =</span> dat_ht,</span>
-<span id="cb18-14"><a href="#cb18-14" tabindex="-1"></a>                 <span class="at">condition_prs =</span> <span class="fu">c</span>(<span class="st">&quot;0&quot;</span> <span class="ot">=</span> <span class="fl">0.6</span>, <span class="st">&quot;1&quot;</span> <span class="ot">=</span> <span class="fl">0.4</span>))<span class="sc">$</span>std.error</span>
-<span id="cb18-15"><a href="#cb18-15" tabindex="-1"></a><span class="co">#&gt;      1 </span></span>
-<span id="cb18-16"><a href="#cb18-16" tabindex="-1"></a><span class="co">#&gt; 0.1506</span></span></code></pre></div>
+<div class="sourceCode" id="cb20"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb20-1"><a href="#cb20-1" tabindex="-1"></a><span class="fu">library</span>(randomizr)</span>
+<span id="cb20-2"><a href="#cb20-2" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">2</span>)</span>
+<span id="cb20-3"><a href="#cb20-3" tabindex="-1"></a>decl <span class="ot">&lt;-</span> <span class="fu">declare_ra</span>(<span class="at">blocks =</span> <span class="fu">rep</span>(<span class="fu">c</span>(<span class="st">&quot;a&quot;</span>, <span class="st">&quot;b&quot;</span>, <span class="st">&quot;c&quot;</span>, <span class="st">&quot;d&quot;</span>), <span class="at">each =</span> <span class="dv">50</span>), <span class="at">prob =</span> <span class="fl">0.4</span>)</span>
+<span id="cb20-4"><a href="#cb20-4" tabindex="-1"></a>Z <span class="ot">&lt;-</span> <span class="fu">conduct_ra</span>(decl)</span>
+<span id="cb20-5"><a href="#cb20-5" tabindex="-1"></a>dat_ht <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(<span class="at">Y =</span> <span class="fu">rnorm</span>(<span class="dv">200</span>) <span class="sc">+</span> <span class="fl">0.5</span> <span class="sc">*</span> Z, <span class="at">Z =</span> Z)</span>
+<span id="cb20-6"><a href="#cb20-6" tabindex="-1"></a></span>
+<span id="cb20-7"><a href="#cb20-7" tabindex="-1"></a><span class="co"># The design-aware variance</span></span>
+<span id="cb20-8"><a href="#cb20-8" tabindex="-1"></a><span class="fu">horvitz_thompson</span>(Y <span class="sc">~</span> Z, <span class="at">data =</span> dat_ht, <span class="at">condition_prs =</span> decl)<span class="sc">$</span>std.error</span>
+<span id="cb20-9"><a href="#cb20-9" tabindex="-1"></a><span class="co">#&gt;      1 </span></span>
+<span id="cb20-10"><a href="#cb20-10" tabindex="-1"></a><span class="co">#&gt; 0.1414</span></span>
+<span id="cb20-11"><a href="#cb20-11" tabindex="-1"></a></span>
+<span id="cb20-12"><a href="#cb20-12" tabindex="-1"></a><span class="co"># The conservative bound, from the marginals alone</span></span>
+<span id="cb20-13"><a href="#cb20-13" tabindex="-1"></a><span class="fu">horvitz_thompson</span>(Y <span class="sc">~</span> Z, <span class="at">data =</span> dat_ht,</span>
+<span id="cb20-14"><a href="#cb20-14" tabindex="-1"></a>                 <span class="at">condition_prs =</span> <span class="fu">c</span>(<span class="st">&quot;0&quot;</span> <span class="ot">=</span> <span class="fl">0.6</span>, <span class="st">&quot;1&quot;</span> <span class="ot">=</span> <span class="fl">0.4</span>))<span class="sc">$</span>std.error</span>
+<span id="cb20-15"><a href="#cb20-15" tabindex="-1"></a><span class="co">#&gt;      1 </span></span>
+<span id="cb20-16"><a href="#cb20-16" tabindex="-1"></a><span class="co">#&gt; 0.1506</span></span></code></pre></div>
 </div>
 <div id="confidence-intervals-and-testing-1" class="section level2">
 <h2>Confidence intervals and testing</h2>
@@ -1464,8 +1626,8 @@ z_{1-\alpha/2}\sqrt{\widehat{\mathbb{V}}[\widehat{\tau}]}\right)
 <h1>Every promise in one table</h1>
 <table>
 <colgroup>
-<col width="64%" />
-<col width="27%" />
+<col width="68%" />
+<col width="24%" />
 <col width="7%" />
 </colgroup>
 <thead>
@@ -1527,6 +1689,61 @@ z_{1-\alpha/2}\sqrt{\widehat{\mathbb{V}}[\widehat{\tau}]}\right)
 <td align="left">TRUE</td>
 </tr>
 <tr class="odd">
+<td align="left">lm_robust(cbind(y, y2), se_type = ‘classical’)</td>
+<td align="left">1.2e-16</td>
+<td align="left">TRUE</td>
+</tr>
+<tr class="even">
+<td align="left">lm_robust(cbind(y, y2), se_type = ‘HC0’)</td>
+<td align="left">2.1e-16</td>
+<td align="left">TRUE</td>
+</tr>
+<tr class="odd">
+<td align="left">lm_robust(cbind(y, y2), se_type = ‘HC1’)</td>
+<td align="left">2.5e-16</td>
+<td align="left">TRUE</td>
+</tr>
+<tr class="even">
+<td align="left">lm_robust(cbind(y, y2), se_type = ‘HC2’)</td>
+<td align="left">2.2e-16</td>
+<td align="left">TRUE</td>
+</tr>
+<tr class="odd">
+<td align="left">lm_robust(cbind(y, y2), se_type = ‘HC3’)</td>
+<td align="left">2.5e-16</td>
+<td align="left">TRUE</td>
+</tr>
+<tr class="even">
+<td align="left">lm_robust(cbind(y, y2), clusters = cl, se_type =
+‘CR0’)</td>
+<td align="left">2.4e-16</td>
+<td align="left">TRUE</td>
+</tr>
+<tr class="odd">
+<td align="left">lm_robust(cbind(y, y2), clusters = cl, se_type =
+‘CR2’)</td>
+<td align="left">1.7e-16</td>
+<td align="left">TRUE</td>
+</tr>
+<tr class="even">
+<td align="left">lm_robust(cbind(y, y2), clusters = cl, se_type =
+‘CR3’)</td>
+<td align="left">1.7e-16</td>
+<td align="left">TRUE</td>
+</tr>
+<tr class="odd">
+<td align="left">lm_robust(cbind(y, y2), clusters = cl, se_type =
+‘stata’)</td>
+<td align="left">2.5e-16</td>
+<td align="left">TRUE</td>
+</tr>
+<tr class="even">
+<td align="left">lm_robust(cbind(y, y2)) y2 block equals
+lm_robust(y2)</td>
+<td align="left">4.2e-17</td>
+<td align="left">TRUE</td>
+</tr>
+<tr class="odd">
 <td align="left">lm_lin()</td>
 <td align="left">1.1e-16</td>
 <td align="left">TRUE</td>
@@ -1558,7 +1775,7 @@ z_{1-\alpha/2}\sqrt{\widehat{\mathbb{V}}[\widehat{\tau}]}\right)
 </tr>
 </tbody>
 </table>
-<div class="sourceCode" id="cb19"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb19-1"><a href="#cb19-1" tabindex="-1"></a><span class="fu">stopifnot</span>(<span class="fu">all</span>(<span class="fu">unlist</span>(CHECKS) <span class="sc">&lt;</span> <span class="fl">1e-10</span>))</span></code></pre></div>
+<div class="sourceCode" id="cb21"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb21-1"><a href="#cb21-1" tabindex="-1"></a><span class="fu">stopifnot</span>(<span class="fu">all</span>(<span class="fu">unlist</span>(CHECKS) <span class="sc">&lt;</span> <span class="fl">1e-10</span>))</span></code></pre></div>
 <p>Every promise above is met. The numbers are computed when the
 vignette is built, so they are what your installed copy produces rather
 than values recorded from a run somewhere else.</p>
@@ -1688,6 +1905,12 @@ Middleton, Joel A., and Peter M. Aronow. 2015. <span>“Unbiased
 Estimation of the Average Treatment Effect in Cluster-Randomized
 Experiments.”</span> <em>Statistics, Politics and Policy</em> 6 (1-2):
 39–75. <a href="https://doi.org/10.1515/spp-2013-0002">https://doi.org/10.1515/spp-2013-0002</a>.
+</div>
+<div id="ref-niccodemietal2020" class="csl-entry">
+Niccodemi, Gianmaria, Rob Alessie, Viola Angelini, Jochen Mierau, and
+Tom Wansbeek. 2020. <em>Refining Clustered Standard Errors with Few
+Clusters</em>. SOM Research Reports 2020002-EEF. University of
+Groningen, SOM Research School.
 </div>
 <div id="ref-pashleymiratrix2021" class="csl-entry">
 Pashley, Nicole E., and Luke W. Miratrix. 2021. <span>“Insights on

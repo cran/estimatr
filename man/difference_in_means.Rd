@@ -15,7 +15,8 @@ difference_in_means(
   condition1 = NULL,
   condition2 = NULL,
   ci = TRUE,
-  alpha = 0.05
+  alpha = 0.05,
+  alternative = c("two.sided", "less", "greater")
 )
 }
 \arguments{
@@ -25,7 +26,10 @@ difference_in_means(
 
 \item{blocks}{(optional) A bare (unquoted) name of the block variable}
 
-\item{clusters}{(optional) A bare (unquoted) name of the cluster variable}
+\item{clusters}{(optional) A bare (unquoted) name of the cluster variable:
+the units to which treatment was assigned, so every unit in a cluster must
+share a treatment condition. To cluster standard errors above the level of
+assignment, use \code{\link[=lm_robust]{lm_robust()}} with \code{clusters} and \code{se_type = "CR2"}.}
 
 \item{weights}{(optional) The bare (unquoted) name of the weights variable}
 
@@ -40,12 +44,18 @@ difference_in_means(
 \item{ci}{(optional) Logical. Whether to compute p-values and confidence intervals.}
 
 \item{alpha}{(optional) The significance level, 0.05 by default.}
+
+\item{alternative}{(optional) The alternative hypothesis: \code{"two.sided"}
+(default), \code{"greater"} (the difference, \code{condition2} minus \code{condition1}, exceeds zero), or \code{"less"}. A one-sided
+test puts all of \code{alpha} in one tail, so its p-value is from that tail and
+its confidence interval is unbounded on the other side, as in
+\code{\link[stats:t.test]{stats::t.test()}}. Decide the direction before seeing the data.}
 }
 \value{
 An object of class \code{"difference_in_means"}, a list holding
 \code{coefficients}, \code{std.error}, \code{df}, \code{statistic}, \code{p.value}, \code{conf.low},
 \code{conf.high}, \code{term}, \code{outcome}, \code{condition1}, \code{condition2}, \code{vcov},
-\code{nobs}, \code{alpha}, \code{call}, and \code{design}, a string naming the case that applied:
+\code{nobs}, \code{alpha}, \code{alternative}, \code{call}, and \code{design}, a string naming the case that applied:
 \code{"Standard"}, \code{"Blocked"}, \code{"Small blocks"}, \code{"Hybrid blocked"},
 \code{"Matched-pair"}, \code{"Clustered"}, \code{"Block-clustered"}, or
 \code{"Matched-pair clustered"}.
@@ -81,8 +91,35 @@ different-sized such blocks in which one holds half or more of their
 units. Both messages suggest merging blocks or using \code{\link[=lm_robust]{lm_robust()}} with
 block fixed effects.
 
-If weights are specified, estimation is handed to \code{\link[=lm_robust]{lm_robust()}} with HC2
-standard errors.
+Without blocks or clusters, weighted or not, the fit is
+\code{lm_robust(y ~ z, se_type = "HC2", df_type = "welch")} on the two
+conditions, in every returned number. The variance is
+\eqn{\sum_g \sum_{i \in g} w_i^2 e_i^2 / (1 - w_i / W_g) / W_g^2}, where
+\eqn{W_g} is the total weight in condition \eqn{g} and \eqn{e_i} the
+deviation from that condition's weighted mean, and the degrees of freedom
+are Welch-Satterthwaite's on its two terms; with constant weights these
+are the unweighted Neyman variance and Welch's degrees of freedom. With
+clusters and no blocks, the fit is \code{lm_robust(se_type = "CR2")}.
+Weights are not supported with matched pairs.
+
+With blocks in which every arm has at least two units, unweighted, the
+fit is \code{lm_lin(y ~ z, covariates = ~ factor(blocks))}: treatment
+interacted with centered block indicators averages the within-block
+differences by block size, and its HC2 variance is the sum of the
+within-block Neyman variances, so estimate, standard error, degrees of
+freedom (N - 2B), and p-value all agree. With \code{clusters} as well,
+\code{lm_lin(..., clusters = clusters)} gives the same estimate and standard
+error, with Bell-McCaffrey degrees of freedom in place of the number of
+clusters minus 2B. With weights the two differ: \code{difference_in_means()}
+averages the weighted within-block differences by each block's number of
+units, \code{lm_lin()} by each block's total weight. A block with a singleton
+arm has leverage 1 in the Lin regression, so its HC2 standard error is
+\code{NA}. Block fixed effects, \code{lm_robust(y ~ z, fixed_effects = ~ blocks)},
+are a different estimator: they weight each block by
+\eqn{n_b p_b (1 - p_b)}, so with treatment probabilities that vary
+across blocks they do not estimate the average treatment effect, and
+even with a common probability, where the estimate coincides, the
+standard error does not.
 
 \strong{Blocks of clusters.} Pashley and Miratrix treat treatment assigned
 within blocks, not blocks of clusters, so blocked designs with \code{clusters}

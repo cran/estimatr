@@ -124,8 +124,17 @@ OrderedQR orderedQR(const Eigen::MatrixXd& X_scaled,
 }
 
 // Gets padded UtU matrix (where U = cbind(X, FE_dummies))
+//
+// `U`, when given, is the unweighted design of a weighted CR2 or CR3 fit. X then
+// arrives scaled by w rather than sqrt(w), as the CR adjustment needs, so X'X
+// would be X'W^2X; the inverse is taken of U'X = X'WX instead, over the columns
+// the rank test on X keeps, and U is compacted with X so the two stay aligned.
+// Without this the weighted fixed-effects CR2 standard errors were 0.2 to 2%
+// off the same model with the dummies written out, which is why the
+// combination used to be refused.
 Eigen::MatrixXd getMeatXtX(Eigen::Map<Eigen::MatrixXd>& X,
-                           const Eigen::MatrixXd& XtX_inv) {
+                           const Eigen::MatrixXd& XtX_inv,
+                           Eigen::MatrixXd* U = nullptr) {
   // Read off X before the compaction below rewrites it.
   const Eigen::VectorXd scales = columnScales(X);
   // The same rank criterion lm_solver() uses, order preservation and
@@ -146,6 +155,18 @@ Eigen::MatrixXd getMeatXtX(Eigen::Map<Eigen::MatrixXd>& X,
   for (Eigen::Index i = 0; i < r; ++i) kept(i) = scales(qr.keep(i));
   Eigen::MatrixXd meatXtX_inv =
     kept.asDiagonal() * (R_inv * R_inv.transpose()) * kept.asDiagonal();
+
+  if (U != nullptr) {
+    Eigen::MatrixXd Xk(X.rows(), r), Uk(U->rows(), r);
+    for (Eigen::Index i = 0; i < r; ++i) {
+      Xk.col(i) = X.col(qr.keep(i));
+      Uk.col(i) = U->col(qr.keep(i));
+    }
+    const Eigen::MatrixXd UtX = Uk.transpose() * Xk;
+    meatXtX_inv = (0.5 * (UtX + UtX.transpose())).ldlt()
+      .solve(Eigen::MatrixXd::Identity(r, r));
+    *U = Uk;
+  }
 
   // Compacting X by removing the tossed columns one at a time is only correct
   // in DESCENDING index order: each left shift moves every column to the right
@@ -246,6 +267,26 @@ List lm_solver(const Eigen::Map<Eigen::MatrixXd>& X,
   );
 }
 
+// A^power for a symmetric positive semi-definite A and a negative power, with
+// the eigenvalues at or below 1e-12 sent to 0 rather than inverted: the
+// generalized inverse square root CR2 is defined with (power -1/2) and the
+// generalized inverse CR3 is (power -1).
+static Eigen::MatrixXd pinv_power_psd(const Eigen::MatrixXd& A, const double power) {
+  Eigen::SelfAdjointEigenSolver<Eigen::MatrixXd> eig(A);
+  Eigen::VectorXd eigvals = eig.eigenvalues();
+  for (int m = 0; m < eigvals.size(); ++m) {
+    if (eigvals(m) > std::pow(10.0, -12.0)) {
+      // 1 / sqrt rather than pow(, -0.5), which can differ in the last bit,
+      // so CR2 is computed exactly as it always was.
+      eigvals(m) = (power == -0.5) ? 1.0 / std::sqrt(eigvals(m))
+                                   : std::pow(eigvals(m), power);
+    } else {
+      eigvals(m) = 0;
+    }
+  }
+  return eig.eigenvectors() * eigvals.asDiagonal() * eig.eigenvectors().transpose();
+}
+
 // Satterthwaite degrees of freedom for one row of the CR2 components: a single
 // coefficient, or a linear combination of coefficients. Each row of H1s, H2s
 // and H3s is linear in the corresponding row of the per-cluster matrix the
@@ -343,9 +384,14 @@ List lm_variance(Eigen::Map<Eigen::MatrixXd>& X,
   // Rcpp::String comparison is not free, and these were being re-evaluated
   // once per observation and once per cluster inside the loops below.
   const bool cr2 = (se_type == "CR2");
+  const bool cr3 = (se_type == "CR3");
+  // CR2 and CR3 share everything but the per-cluster adjustment: the weighted
+  // representation, the expanded fixed effects, and the Satterthwaite degrees
+  // of freedom, which take the adjustment as an input.
+  const bool cr_adj = cr2 || cr3;
   const bool hc2 = (se_type == "HC2");
   const bool hc3 = (se_type == "HC3");
-  const bool clustered = ((se_type == "stata") || (se_type == "CR0") || cr2);
+  const bool clustered = ((se_type == "stata") || (se_type == "CR0") || cr2 || cr3);
   const int npars = r * ny;
   int sandwich_size = n;
   if (clustered) {
@@ -379,7 +425,7 @@ List lm_variance(Eigen::Map<Eigen::MatrixXd>& X,
   // Linear combinations of coefficients whose CR2 Satterthwaite degrees of
   // freedom lh_robust() needs. A combination has its own, which is neither any
   // one coefficient's nor bounded by them.
-  const bool has_hypotheses = hypotheses.isNotNull() && cr2 && ci;
+  const bool has_hypotheses = hypotheses.isNotNull() && cr_adj && ci;
   int n_hypotheses = 0;
   Eigen::MatrixXd C_hyp, H1c, H2c, H3c, P_hyp;
   if (hypotheses.isNotNull()) {
@@ -404,11 +450,16 @@ List lm_variance(Eigen::Map<Eigen::MatrixXd>& X,
     }
 
     Eigen::MatrixXd meatXtX_inv;
-    if (hc2 || hc3 || cr2) {
+    if (hc2 || hc3 || cr_adj) {
       if (X.cols() > r) {
         // The dummies were expanded into X, so the QR reveals the true rank
         // and the meat is read off the full design.
-        meatXtX_inv = getMeatXtX(X, XtX_inv);
+        if (cr_adj && Xunweighted.isNotNull()) {
+          Xoriginal = Rcpp::as<Eigen::Map<Eigen::MatrixXd> >(Xunweighted);
+          meatXtX_inv = getMeatXtX(X, XtX_inv, &Xoriginal);
+        } else {
+          meatXtX_inv = getMeatXtX(X, XtX_inv);
+        }
         meat_cols = meatXtX_inv.cols();
       } else {
         // The meat is the plain r-by-r XtX_inv and X carries only its r
@@ -516,9 +567,10 @@ List lm_variance(Eigen::Map<Eigen::MatrixXd>& X,
     } else {
       // clustered
 
-      if (cr2) {
-        Xoriginal.resize(n, r);
-        if (Xunweighted.isNotNull()) {
+      if (cr_adj) {
+        if (Xoriginal.size() > 0) {
+          // Already read and compacted alongside X by getMeatXtX().
+        } else if (Xunweighted.isNotNull()) {
           Xoriginal = Rcpp::as<Eigen::Map<Eigen::MatrixXd> >(Xunweighted);
         } else {
           Xoriginal = X;
@@ -561,34 +613,92 @@ List lm_variance(Eigen::Map<Eigen::MatrixXd>& X,
 
         if ((i == n) || (clusters(i) != current_cluster)) {
 
-          if (cr2) {
+          if (cr_adj) {
 
-            Eigen::MatrixXd H =
-              Xoriginal.block(start_pos, 0, len, meat_cols) *
-              meatXtX_inv *
-              X.block(start_pos, 0, len, meat_cols).transpose();
+            const Eigen::MatrixXd U_c = Xoriginal.block(start_pos, 0, len, meat_cols);
+            const Eigen::MatrixXd X_c = X.block(start_pos, 0, len, meat_cols);
 
-            Eigen::SelfAdjointEigenSolver<Eigen::MatrixXd> At_WX(
-                (Eigen::MatrixXd::Identity(len, len) - H) - H.transpose() +
-                  Xoriginal.block(start_pos, 0, len, meat_cols) *
-                  MUWTWUM *
-                  Xoriginal.block(start_pos, 0, len, meat_cols).transpose()
-            );
-
-            Eigen::VectorXd eigvals = At_WX.eigenvalues();
-            for (int m = 0; m < eigvals.size(); ++m) {
-              if (eigvals(m) > std::pow(10.0, -12.0)) {
-                eigvals(m) = 1.0 / std::sqrt(eigvals(m));
+            if (cr3) {
+              // CR3 adjusts by (I - H)^(-1) with H = U M X', and the meat needs
+              // (I - H')^(-1) X = X (I - M U'X)^(-1), which is meat_cols square
+              // whatever the cluster size. U'X is U'WU, symmetric, and with
+              // M = LL' the inverse is L (I - L'U'XL)^(-1) L^(-1); the middle
+              // factor is symmetric, so the 1e-12 cutoff applies to it as it does
+              // to CR2, and its eigenvalues are 1 minus those of the cluster's
+              // block of the hat matrix. Unweighted, U is X and the cluster's
+              // block is symmetric too, so a cluster with fewer rows than
+              // meat_cols (small clusters under expanded fixed effects) is
+              // cheaper decomposed directly.
+              if (!Xunweighted.isNotNull() && len < meat_cols) {
+                At_WX_inv =
+                  pinv_power_psd(
+                    Eigen::MatrixXd::Identity(len, len) -
+                      X_c * meatXtX_inv * X_c.transpose(),
+                    -1.0
+                  ) * X_c;
               } else {
-                eigvals(m) = 0;
+                const Eigen::MatrixXd XL = X_c * M_U_ct;
+                const Eigen::MatrixXd ULXL =
+                  (U_c * M_U_ct).transpose() * XL;
+                const Eigen::MatrixXd XLB = XL * pinv_power_psd(
+                  Eigen::MatrixXd::Identity(meat_cols, meat_cols) - ULXL, -1.0
+                );
+                // XLB L^(-1), as the solve of L' Y' = (XLB)'.
+                At_WX_inv = M_U_ct.transpose()
+                  .triangularView<Eigen::Upper>()
+                  .solve(XLB.transpose())
+                  .transpose();
+              }
+            } else {
+
+              // A = I - H - H' + U (M X'X M) U' with H = U M X', so A - I is spanned by
+              // the columns of [U, X], and by U alone when the fit is unweighted
+              // and X is U. With Q an orthonormal basis of a space containing
+              // those columns, A = I + Q (B - I) Q' for B = Q'AQ, and therefore
+              // A^(-1/2) X = X + Q (B^(-1/2) - I) Q'X: the eigenvalues of A are
+              // those of B and 1, so the 1e-12 cutoff falls on the same ones.
+              // Q need only contain the span, so the thin Q of a plain QR serves
+              // even when the cluster's columns are collinear, and no rank is
+              // decided. Eigendecomposing the len-by-len A costs O(len^3) time
+              // and O(len^2) memory, which is a bad_alloc for a cluster of
+              // 20,000 rows (#276, #318); B is at most 2 meat_cols square.
+              // Niccodemi, Alessie, Angelini, Mierau and Wansbeek (2020,
+              // "Refining clustered standard errors with few clusters", SOM
+              // Research Report 2020002-EEF, section 4) make the same reduction
+              // for unweighted OLS with a full-rank cluster, through
+              // R'(I - RR')^a = (I - R'R)^a R'. Under weights H is not symmetric
+              // and the span needs both U and X, and the cutoff above is what a
+              // rank-deficient cluster needs, so neither of those is in theirs.
+              const int k = Xunweighted.isNotNull() ? 2 * meat_cols : meat_cols;
+
+              if (len <= k) {
+                const Eigen::MatrixXd H = U_c * meatXtX_inv * X_c.transpose();
+                At_WX_inv =
+                  pinv_power_psd(
+                    (Eigen::MatrixXd::Identity(len, len) - H) - H.transpose() +
+                      U_c * MUWTWUM * U_c.transpose(),
+                    -0.5
+                  ) * X_c;
+              } else {
+                Eigen::MatrixXd UX(len, k);
+                UX.leftCols(meat_cols) = U_c;
+                if (k > meat_cols) UX.rightCols(meat_cols) = X_c;
+                Eigen::HouseholderQR<Eigen::MatrixXd> qr(UX);
+                const Eigen::MatrixXd Q =
+                  qr.householderQ() * Eigen::MatrixXd::Identity(len, k);
+
+                const Eigen::MatrixXd QU = Q.transpose() * U_c;
+                const Eigen::MatrixXd QX = Q.transpose() * X_c;
+                const Eigen::MatrixXd QHQ = QU * meatXtX_inv * QX.transpose();
+                const Eigen::MatrixXd B =
+                  (Eigen::MatrixXd::Identity(k, k) - QHQ) - QHQ.transpose() +
+                    QU * MUWTWUM * QU.transpose();
+
+                At_WX_inv =
+                  X_c +
+                  Q * ((pinv_power_psd(B, -0.5) - Eigen::MatrixXd::Identity(k, k)) * QX);
               }
             }
-
-            At_WX_inv =
-              At_WX.eigenvectors() *
-              eigvals.asDiagonal() *
-              At_WX.eigenvectors().transpose() *
-              X.block(start_pos, 0, len, meat_cols);
 
             if (ci) {
 
@@ -624,7 +734,7 @@ List lm_variance(Eigen::Map<Eigen::MatrixXd>& X,
             Eigen::MatrixXd ei_block = ei.block(start_pos, 0, len, ny);
             Eigen::Map<const Eigen::MatrixXd> ei_long(ei_block.data(), 1, len*ny);
 
-            if (cr2) {
+            if (cr_adj) {
               half_meat.block(clust_num, 0, 1, npars) =
                 ei_long *
                 Kr(Eigen::MatrixXd::Identity(ny, ny), At_WX_inv.leftCols(r));
@@ -636,7 +746,7 @@ List lm_variance(Eigen::Map<Eigen::MatrixXd>& X,
 
           } else {
 
-            if (cr2) {
+            if (cr_adj) {
               half_meat.row(clust_num) =
                 ei.block(start_pos, 0, len, 1).transpose() *
                 At_WX_inv.leftCols(r);
@@ -682,7 +792,7 @@ List lm_variance(Eigen::Map<Eigen::MatrixXd>& X,
   if (ci) {
     if ( !clustered ) {
       dof.fill(n_use - r_fe);
-    } else if (!cr2) {
+    } else if (!cr_adj) {
       dof.fill(J - 1);
     } else {
       for (int j = 0; j < r; j++) {

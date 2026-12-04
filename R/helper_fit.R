@@ -29,6 +29,13 @@
 #'   takes, whose `CR2` Satterthwaite degrees of freedom are returned as
 #'   `hypothesis_df`. Ignored for every other `se_type`, where a combination of
 #'   coefficients has the same degrees of freedom as each of them.
+#' @param fe_rank_k integer, the absorbed rank counted in K by the clustered
+#'   `se_type = "stata_nested"` factor: `fe_rank` less the fixed effects nested
+#'   in the cluster variable. Read under that `se_type` alone; `fe_rank` still
+#'   sets the residual degrees of freedom.
+#' @param df_type character or `NULL`, the degrees of freedom; see
+#'   [lm_robust()]. `"satterthwaite"` with `se_type = "HC2"` needs `femat`
+#'   under absorbed fixed effects.
 #'
 #' @examples
 #' # The fitter behind lm_robust(), exported for packages that have already
@@ -59,7 +66,9 @@ lm_robust_fit <- function(y,
                           fe_rank = 0L,
                           fe_leverage = NULL,
                           femat = NULL,
-                          linear_hypothesis = NULL) {
+                          linear_hypothesis = NULL,
+                          fe_rank_k = fe_rank,
+                          df_type = NULL) {
 
   # ----------
   # Check se type
@@ -70,6 +79,24 @@ lm_robust_fit <- function(y,
   se_type <- check_se_type(se_type, clustered, has_fe = (fe_rank > 0L),
                            has_fe_leverage = !is.null(fe_leverage),
                            fe_dummies = !is.null(femat), weighted = weighted)
+  df_type <- check_df_type(df_type, se_type, has_fe = (fe_rank > 0L),
+                           weighted = weighted)
+
+  # HC2 with Bell-McCaffrey degrees of freedom: the dummies are for the
+  # degrees-of-freedom pass alone, and the HC2 fit itself runs exactly as it
+  # does by default, on the leverage decomposition.
+  bm_df <- ci && identical(df_type, "satterthwaite") && se_type == "HC2"
+  femat_df <- femat
+  if (bm_df) femat <- NULL
+  # Welch's degrees of freedom are read off the data as passed: prep_data()
+  # rescales X and y by the weights.
+  welch_df <- ci && identical(df_type, "welch")
+  if (welch_df) {
+    if (iv_stage[[1]] != 0) {
+      stop("`df_type = \"welch\"` is not available for `iv_robust()`.")
+    }
+    welch_data <- list(X = X, y = as.matrix(y), weights = weights)
+  }
 
   # -----------
   # Prep data for fitting
@@ -232,7 +259,7 @@ lm_robust_fit <- function(y,
       colnames(ei_unw) <- colnames(data[["yunweighted"]])
       fit_vals[["ei.unweighted"]] <- ei_unw
 
-      if (se_type == "CR2") {
+      if (se_type %in% c("CR2", "CR3")) {
         data[["X"]] <- data[["weights"]] * data[["X"]]
         if (!is.null(data[["femat"]])) {
           data[["femat"]] <- data[["weights"]] * data[["femat"]]
@@ -258,7 +285,7 @@ lm_robust_fit <- function(y,
       # freedom, and returns a single hypothesis as a vector, which rbind()
       # makes a one-row matrix.
       hypotheses <- NULL
-      if (!is.null(linear_hypothesis) && se_type == "CR2" && ci && !multivariate) {
+      if (!is.null(linear_hypothesis) && se_type %in% c("CR2", "CR3") && ci && !multivariate) {
         hypotheses <- if (is.character(linear_hypothesis)) {
           rbind(car::makeHypothesis(variable_names, linear_hypothesis))[, seq_len(k), drop = FALSE]
         } else {
@@ -291,15 +318,17 @@ lm_robust_fit <- function(y,
           cbind(data[["Xunweighted"]], data[["fematunweighted"]])
           else data[["Xunweighted"]]),
         XtX_inv = fit$XtX_inv,
-        ei = take(if (se_type == "CR2" && weighted)
+        ei = take(if (se_type %in% c("CR2", "CR3") && weighted)
           fit_vals[["ei.unweighted"]]
           else fit_vals[["ei"]]),
         weight_mean = data[["weight_mean"]],
         cluster = if (all_rows) data[["cluster"]] else data[["cluster"]][rows],
         J = data[["J_eff"]],
         ci = ci,
-        se_type = se_type,
-        fe_rank = fe_rank,
+        # The C++ knows one Stata factor; the nested convention differs from
+        # it only in K, which is the rank passed below.
+        se_type = if (se_type == "stata_nested") "stata" else se_type,
+        fe_rank = if (se_type == "stata_nested") fe_rank_k else fe_rank,
         # Only HC2/HC3 consume this; it is NULL for every other se_type and for
         # multi-way FE, so the C++ falls back to the plain hat value.
         fe_leverage = if (se_type %in% c("HC2", "HC3") && !is.null(fe_leverage))
@@ -328,7 +357,12 @@ lm_robust_fit <- function(y,
       # nearly equal quantities, to lose the difference to rounding. `sqrt()`
       # would then emit R's bare "NaNs produced", which names neither the fit
       # nor the reason. The NaN is kept and the reason is attached.
-      var_hat <- diag(vcov_fit$Vcov_hat)
+      # The diagonal is kept as computed for the numerically-zero rule below,
+      # which must see a variance of -1e-33 as the zero it is. Read after the
+      # NaN substitution, that rule skipped it, and a CR2 intercept fitted
+      # exactly by every row it rests on reported the singular-design warning.
+      var_raw <- diag(vcov_fit$Vcov_hat)
+      var_hat <- var_raw
       neg_var <- !is.na(var_hat) & var_hat < 0
       var_hat[neg_var] <- NaN
       return_list$std.error[est_exists] <- sqrt(var_hat)
@@ -377,8 +411,33 @@ lm_robust_fit <- function(y,
         }
         reference <- rep(tss_scale / dfres, each = x_rank) *
           rep(diag(fit$XtX_inv), times = ny)
-        no_variation <- !is.na(var_hat) &
-          var_hat <= .Machine$double.eps * reference
+        no_variation <- !is.na(var_raw) &
+          abs(var_raw) <= .Machine$double.eps * reference
+        # The HC0 variance, a sum of squared row scores, cannot cancel, so where
+        # it vanishes every row that identifies the coefficient is fitted
+        # exactly, and every sandwich built from those scores is zero. It
+        # settles two things the diagonal cannot. A clustered sandwich rounds
+        # coarser than the tolerance: for an intercept whose residuals are all
+        # 1e-16, CR0, stata, and weighted CR2 returned +1 to 2 times it and CR3
+        # -1.4 times it, so the same coefficient came back NA under one se_type
+        # and with a standard error of 7e-10 and p near 0 under the next. It
+        # also decides which wording a clustered NA gets. The classical
+        # variance pools the residuals rather than summing row scores, so it is
+        # left to the tolerance. Computed only for a variance already below
+        # sqrt(eps) of the reference, or for a clustered NA.
+        hc0 <- NULL
+        rows_exact_hc0 <- function() {
+          if (is.null(hc0)) {
+            row_scores <- (X_fit %*% fit$XtX_inv)^2
+            hc0 <<- as.vector(crossprod(row_scores, fit_vals[["ei"]]^2 * data[["weight_mean"]]))
+          }
+          hc0 <= .Machine$double.eps * reference
+        }
+        suspect <- !is.na(var_raw) & !no_variation &
+          var_raw < sqrt(.Machine$double.eps) * reference
+        if (se_type != "classical" && any(suspect)) {
+          no_variation <- no_variation | (suspect & rows_exact_hc0())
+        }
         # An outcome that is constant has no variation to estimate anything
         # from and a reference of 0, which no ratio can flag. Its variances
         # come back as exactly 0 rather than as rounding error.
@@ -406,23 +465,29 @@ lm_robust_fit <- function(y,
             )
           }
           named <- no_variation & !rep(exact, each = x_rank)
-          if (any(named)) {
+          # Which mechanism, read off the coefficient rather than the call: a
+          # clustered fit can reach either.
+          rows_exact <- named
+          if (clustered && any(named)) rows_exact <- named & rows_exact_hc0()
+          for (cluster_scores in c(FALSE, TRUE)) {
+            named_now <- named & (rows_exact != cluster_scores)
+            if (!any(named_now)) next
             # Two mechanisms reach a coefficient whose variance is numerically
             # zero while the fit around it is ordinary, and a sentence that
             # named only the first was false on a paired conjoint. Without
             # clusters, the rows that identify the coefficient are each fitted
             # exactly. With clusters, the variance is built from within-cluster
             # sums of scores, and those can cancel to zero while every residual
-            # in the cluster is far from it. The clustered wording also covers
-            # a clustered fit whose identifying rows are exact, since residuals
-            # that are all zero sum to zero.
-            one <- sum(named) == 1
+            # in the cluster is far from it. A clustered fit whose identifying
+            # rows are exact gets the first wording, since the second's
+            # "the residuals themselves are not zero" would be false there.
+            one <- sum(named_now) == 1
             message(
               "The standard error is NA for ",
-              paste(unique(rep(variable_names[covs_used], ny)[named]),
+              paste(unique(rep(variable_names[covs_used], ny)[named_now]),
                     collapse = ", "),
               ": ",
-              if (clustered) {
+              if (cluster_scores) {
                 paste0(
                   "the cluster-level scores for ",
                   if (one) "that coefficient sum " else "those coefficients sum ",
@@ -450,6 +515,9 @@ lm_robust_fit <- function(y,
       if (!isTRUE(n_lev > 0)) n_lev <- 0L
       return_list[["n_leverage_near_one"]] <- as.integer(n_lev)
 
+      # A negative entry the rule above reads as zero is already reported as NA
+      # with its reason; only one beyond rounding of zero is a singular design.
+      if (length(no_variation) == length(neg_var)) neg_var <- neg_var & !no_variation
       if (any(neg_var)) {
         warning(
           sum(neg_var), " of ", length(var_hat), " variance estimates came out ",
@@ -501,6 +569,44 @@ lm_robust_fit <- function(y,
       }
       if (!is.null(hypotheses)) {
         return_list[["hypothesis_df"]] <- vcov_fit$hypothesis_dof
+      }
+
+      # Bell and McCaffrey's degrees of freedom for HC2, from the design alone.
+      # Only the degrees of freedom are replaced, so every coefficient and
+      # variance above is the default HC2 fit's.
+      if (bm_df || welch_df) {
+        bm_hypotheses <- NULL
+        if (!is.null(linear_hypothesis) && !multivariate) {
+          bm_hypotheses <- if (is.character(linear_hypothesis)) {
+            rbind(car::makeHypothesis(variable_names, linear_hypothesis))[, seq_len(k), drop = FALSE]
+          } else {
+            rbind(linear_hypothesis)[, seq_len(k), drop = FALSE]
+          }
+          bm_hypotheses <- bm_hypotheses[, covs_used, drop = FALSE]
+        }
+      }
+      if (welch_df) {
+        welch <- hc2_welch_df(
+          X = welch_data[["X"]],
+          y = welch_data[["y"]],
+          weights = welch_data[["weights"]],
+          hypotheses = bm_hypotheses
+        )
+        return_list$df[est_exists] <- welch[seq_len(k), ]
+        if (!is.null(bm_hypotheses)) {
+          return_list[["hypothesis_df"]] <- welch[-seq_len(k), 1]
+        }
+      }
+      if (bm_df) {
+        bm <- hc2_bm_df(
+          X = take(data[["X"]]),
+          femat = femat_df,
+          hypotheses = bm_hypotheses
+        )
+        return_list$df[est_exists] <- rep(bm$df, ny)
+        if (!is.null(bm_hypotheses)) {
+          return_list[["hypothesis_df"]] <- bm$hypothesis_df
+        }
       }
     }
   }
@@ -657,8 +763,9 @@ check_se_type <- function(se_type, clustered, has_fe = FALSE,
                           has_fe_leverage = FALSE,
                           fe_dummies = FALSE, weighted = FALSE) {
 
-  cl_se_types  <- c("CR0", "CR2", "stata")
-  rob_se_types <- c("HC0", "HC1", "HC2", "HC3", "classical", "stata")
+  stata_se_types <- c("stata", "stata_nested")
+  cl_se_types  <- c("CR0", "CR2", "CR3", stata_se_types)
+  rob_se_types <- c("HC0", "HC1", "HC2", "HC3", "classical", stata_se_types)
 
   if (clustered) {
     if (is.null(se_type)) {
@@ -684,7 +791,8 @@ check_se_type <- function(se_type, clustered, has_fe = FALSE,
       se_type <- if (has_fe) "CR0" else "CR2"
     } else if (!(se_type %in% c(cl_se_types, "none"))) {
       stop(
-        "`se_type` must be either 'CR0', 'stata', 'CR2', or 'none' when ",
+        "`se_type` must be either 'CR0', 'stata', 'stata_nested', 'CR2', ",
+        "'CR3', or 'none' when ",
         "`clusters` are specified.\nYou passed: ", se_type
       )
     }
@@ -695,7 +803,7 @@ check_se_type <- function(se_type, clustered, has_fe = FALSE,
       # there is nothing to trade away and nothing to warn about. This is also
       # what 1.0.6 returned.
       se_type <- "HC2"
-    } else if (se_type %in% setdiff(cl_se_types, "stata")) {
+    } else if (se_type %in% setdiff(cl_se_types, stata_se_types)) {
       stop(
         "`se_type` must be either 'HC0', 'HC1', 'stata', 'HC2', 'HC3', ",
         "'classical' or 'none' with no `clusters`.\nYou passed: ", se_type,
@@ -707,7 +815,9 @@ check_se_type <- function(se_type, clustered, has_fe = FALSE,
         "'classical' or 'none' with no `clusters`.\nYou passed: ", se_type
       )
     }
-    if (se_type == "stata") se_type <- "HC1"
+    # Without clusters nothing is nested in anything, and both Stata
+    # conventions are HC1.
+    if (se_type %in% stata_se_types) se_type <- "HC1"
   }
 
   # Only now the fixed-effects branches. They used to run first and return
@@ -727,19 +837,12 @@ check_se_type <- function(se_type, clustered, has_fe = FALSE,
 
   # CR2 is the one case left that has to materialise the dummies: it needs the
   # whole per-cluster block of the hat matrix, which does not decompose.
-  if (has_fe && se_type %in% c("HC2", "HC3", "CR2")) {
-    # 1.0.6 refused this combination too: the CR2 adjustment needs the design
-    # weighted by w rather than by sqrt(w), and the absorbed dummies are not
-    # carried in a form that supports it.
-    if (se_type == "CR2" && weighted) {
-      stop(
-        "`se_type = \"CR2\"` cannot be combined with `weights` and ",
-        "`fixed_effects`.\nUse `se_type = \"stata\"`, or replace ",
-        "`fixed_effects` with explicit dummies:\n",
-        "  lm_robust(y ~ x + factor(fe_var), weights = w, clusters = cl, ",
-        "se_type = \"CR2\")"
-      )
-    }
+  if (has_fe && se_type %in% c("HC2", "HC3", "CR2", "CR3")) {
+    # 1.0.6 refused CR2 and CR3 with weights and fixed effects, and so did
+    # 2.0: the adjustment needs the design scaled by w, and the full-design
+    # inverse was rebuilt from that same matrix, giving (X'W^2X)^-1. The C++
+    # now inverts X'WX from the unweighted design (getMeatXtX), and the result
+    # matches the explicit-dummy fit.
     if (!fe_dummies) {
       stop(
         "`se_type = \"", se_type, "\"` requires hat values from the full ",
@@ -751,6 +854,199 @@ check_se_type <- function(se_type, clustered, has_fe = FALSE,
   }
 
   return(se_type)
+}
+
+# The Bell and McCaffrey (2002) degrees of freedom for HC2. A linear
+# combination c'b = sum_i a_i y_i of the coefficients has HC2 variance
+# V = sum_i a_i^2 e_i^2 / (1 - h_i), and its degrees of freedom are
+# 2 E[V]^2 / Var[V] with the errors normal under the working covariance the
+# weights imply, W^(-1), the identity when unweighted. In the sqrt(w)-scaled
+# design, with Z an orthonormal basis of it, H = ZZ' and s_i = a_i^2 / (1 - h_i),
+# V is a quadratic form in B = S^(1/2) (I - H) S^(1/2), so
+#     df = tr(B)^2 / ||B||_F^2,
+#     tr(B) = sum s_i (1 - h_i),
+#     ||B||_F^2 = sum s_i^2 (1 - 2 h_i) + ||Z'SZ||_F^2,
+# which is O(N p^2) per combination rather than the N by N matrix B. These are
+# clubSandwich's CR2 Satterthwaite degrees of freedom with every observation
+# its own cluster and `inverse_var = TRUE`, the convention HC2's variance
+# follows under weights. An observation HC2 discards for leverage at or near 1
+# carries s_i = 0, as it carries nothing in the variance.
+#
+# Under absorbed fixed effects X is demeaned and so orthogonal to the dummies
+# D, and H = H_X + H_D with H_D = D P D', P the pseudo-inverse of D'D. An
+# orthonormal basis of [X, D] is N by (number of levels) dense, which at 500 levels and 1e5 rows
+# took 70 seconds. Every H_D term reduces instead to sums over the nonzeros of
+# D, which number N times the factor count: h_i gains d_i' P d_i, and
+#     ||Z'SZ||_F^2 = ||Z_X'SZ_X||_F^2 + 2 tr((D'SZ_X)' P (D'SZ_X)) + tr(KPKP),
+# with K = D'SD. P and K are diagonal under one factor.
+#' @noRd
+hc2_bm_df <- function(X, femat = NULL, hypotheses = NULL) {
+  r <- ncol(X)
+  qx <- qr(X)
+  stopifnot(qx$rank == r)
+  Z <- qr.Q(qx)
+  # Column j of Q R^(-T) is the a for coefficient j.
+  A <- Z %*% t(backsolve(qr.R(qx), diag(r)))
+  h <- rowSums(Z^2)
+
+  if (!is.null(femat)) {
+    G <- ncol(femat)
+    nz <- which(femat != 0, arr.ind = TRUE)
+    nz_row <- nz[, 1]
+    nz_col <- nz[, 2]
+    nz_val <- femat[nz]
+    # Every pair of nonzeros that share a row, for D' diag(v) D.
+    pairs <- merge(
+      data.frame(row = nz_row, c1 = nz_col, v1 = nz_val),
+      data.frame(row = nz_row, c2 = nz_col, v2 = nz_val),
+      by = "row"
+    )
+    pair_ix <- pairs$c1 + (pairs$c2 - 1L) * G
+    pair_val <- pairs$v1 * pairs$v2
+    dvd <- function(v) {
+      out <- matrix(0, G, G)
+      agg <- rowsum(v[pairs$row] * pair_val, pair_ix)
+      out[as.integer(rownames(agg))] <- agg
+      out
+    }
+
+    DtD <- dvd(rep(1, nrow(X)))
+    one_way <- all(DtD[row(DtD) != col(DtD)] == 0)
+    if (one_way) {
+      d <- diag(DtD)
+      P <- diag(ifelse(d > 0, 1 / d, 0), G)
+    } else {
+      e <- eigen(DtD, symmetric = TRUE)
+      pos <- e$values > max(e$values) * 1e-10
+      P <- e$vectors[, pos, drop = FALSE] %*%
+        (t(e$vectors[, pos, drop = FALSE]) / e$values[pos])
+    }
+    h <- h + as.vector(rowsum(P[pair_ix] * pair_val, pairs$row,
+                              reorder = TRUE)[as.character(seq_len(nrow(X))), 1])
+  }
+
+  keep <- h <= 1 - sqrt(.Machine$double.eps)
+
+  bm <- function(a) {
+    s <- ifelse(keep, a^2 / (1 - h), 0)
+    tr <- sum(s * (1 - h))
+    fro <- sum(s^2 * (1 - 2 * h)) + sum(crossprod(Z, Z * s)^2)
+    if (!is.null(femat)) {
+      DSZ <- matrix(0, G, r)
+      agg <- rowsum(s[nz_row] * nz_val * Z[nz_row, , drop = FALSE], nz_col)
+      DSZ[as.integer(rownames(agg)), ] <- agg
+      K <- dvd(s)
+      fro <- fro + 2 * sum(DSZ * (P %*% DSZ)) +
+        if (one_way) sum((diag(K) * diag(P))^2) else {
+          KP <- K %*% P
+          sum(KP * t(KP))
+        }
+    }
+    if (fro > 0) tr^2 / fro else NA_real_
+  }
+
+  list(
+    df = apply(A, 2, bm),
+    hypothesis_df = if (!is.null(hypotheses))
+      apply(A %*% t(hypotheses), 2, bm)
+  )
+}
+
+# Welch-Satterthwaite degrees of freedom for HC2 on a two-group design: an
+# intercept and one regressor taking two values on the positive-weight rows.
+# Every coefficient, and every hypothesis, is then a combination of the two
+# groups' weighted means, whose HC2 variances are
+#     v_g = sum(w^2 e^2 / (1 - w / W_g)) / W_g^2,
+# so its df is Welch's on its two terms. With constant weights v_g is
+# var(y_g) / n_g, and the df of the slope is the textbook Welch df. Returns one
+# row per coefficient, then one per hypothesis, and one column per outcome.
+#' @noRd
+hc2_welch_df <- function(X, y, weights = NULL, hypotheses = NULL) {
+  if (is.null(weights)) weights <- rep(1, nrow(X))
+  keep <- weights > 0
+  X <- X[keep, , drop = FALSE]
+  int_col <- apply(X, 2, function(x) all(x == 1))
+  vals <- if (ncol(X) == 2 && sum(int_col) == 1) sort(unique(X[, !int_col])) else NULL
+  if (length(vals) != 2) {
+    stop(
+      "`df_type = \"welch\"` needs a two-group design: an intercept and one ",
+      "regressor taking two values, as in `y ~ z` with a binary `z`, and no ",
+      "`fixed_effects`. Use `df_type = \"satterthwaite\"` for other designs."
+    )
+  }
+  a <- vals[1]
+  b <- vals[2]
+  # Each row is the weight a coefficient puts on the two group means.
+  A <- matrix(0, 2, 2)
+  A[int_col, ] <- c(b, -a) / (b - a)
+  A[!int_col, ] <- c(-1, 1) / (b - a)
+  if (!is.null(hypotheses)) A <- rbind(A, hypotheses %*% A)
+
+  w <- weights[keep]
+  in_b <- X[, !int_col] == b
+  n_g <- c(sum(!in_b), sum(in_b))
+  if (any(n_g < 2)) return(matrix(NA_real_, nrow(A), ncol(y)))
+  apply(y[keep, , drop = FALSE], 2, function(y_k) {
+    v <- vapply(list(!in_b, in_b), function(in_g) {
+      w_g <- w[in_g]
+      w_sum <- sum(w_g)
+      e <- y_k[in_g] - sum(w_g * y_k[in_g]) / w_sum
+      sum(w_g^2 * e^2 / (1 - w_g / w_sum)) / w_sum^2
+    }, numeric(1))
+    terms <- sweep(A^2, 2, v, "*")
+    df <- rowSums(terms)^2 / rowSums(sweep(terms^2, 2, n_g - 1, "/"))
+    df[!is.finite(df)] <- NA_real_
+    df
+  })
+}
+
+# `df_type = NULL` keeps each se_type's own degrees of freedom: the residual
+# N - K for the HC family and classical, Satterthwaite for CR2 and CR3, and
+# J - 1 for CR0 and the Stata factors. Naming that default is accepted. The
+# alternatives are for HC2: Satterthwaite, where Bell and McCaffrey derived
+# it, and Welch, on a two-group design.
+#' @noRd
+check_df_type <- function(df_type, se_type, has_fe = FALSE, weighted = FALSE) {
+  if (is.null(df_type) || se_type == "none") return(NULL)
+  if (!(identical(df_type, "residual") || identical(df_type, "satterthwaite") ||
+        identical(df_type, "welch"))) {
+    stop("`df_type` must be NULL, 'residual', 'satterthwaite', or 'welch'.\nYou passed: ",
+         paste(df_type, collapse = ", "))
+  }
+  if (df_type == "welch" && se_type == "HC2") {
+    if (has_fe) {
+      stop(
+        "`df_type = \"welch\"` is not available with `fixed_effects`: it ",
+        "needs a two-group design, an intercept and one binary regressor."
+      )
+    }
+    return(df_type)
+  }
+  own <- if (se_type %in% c("CR2", "CR3")) {
+    "satterthwaite"
+  } else if (se_type %in% c("CR0", "stata", "stata_nested")) {
+    "clusters"
+  } else {
+    "residual"
+  }
+  if (df_type == own) return(df_type)
+  if (df_type == "satterthwaite" && se_type == "HC2") {
+    if (has_fe && weighted) {
+      stop(
+        "`df_type = \"satterthwaite\"` with `se_type = \"HC2\"` cannot be ",
+        "combined with `weights` and `fixed_effects`, for the reason `\"CR2\"` ",
+        "cannot: it expands the fixed effects into dummies.\nReplace ",
+        "`fixed_effects` with explicit dummies in the formula."
+      )
+    }
+    return(df_type)
+  }
+  stop(
+    "`df_type = \"", df_type, "\"` is not available with `se_type = \"",
+    se_type, "\"`.\n`\"satterthwaite\"` is available with \"HC2\", \"CR2\", ",
+    "and \"CR3\"; `\"welch\"` with \"HC2\"; `\"residual\"` with \"HC0\", ",
+    "\"HC1\", \"HC2\", \"HC3\", and \"classical\"."
+  )
 }
 
 

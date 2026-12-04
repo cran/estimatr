@@ -15,7 +15,8 @@ lm_robust(
   ci = TRUE,
   alpha = 0.05,
   return_vcov = TRUE,
-  try_cholesky = FALSE
+  try_cholesky = FALSE,
+  df_type = NULL
 )
 }
 \arguments{
@@ -40,12 +41,12 @@ Absorbing costs nothing in available standard error types. \code{"HC2"} and
 full design splits into the demeaned-X leverage plus a term that is cheap
 to compute, so no dummy hat matrix is built.
 
-\code{"CR2"} is the exception: its adjustment is built from cluster-level
+\code{"CR2"} and \code{"CR3"} are the exception: their adjustments are built from cluster-level
 blocks of the hat matrix rather than from the diagonal, and blocks do not
-split that way, so it expands the dummies and pays for the expansion.
+split that way, so they expand the dummies and pay for the expansion.
 That is why \code{fixed_effects} with \code{clusters} defaults to \code{"CR0"}. Asking
 for \code{se_type = "CR2"} still works and still gives the 1.0.6 number.
-Refused is the three together: \code{"CR2"} with both \code{weights} and
+Refused is the three together: \code{"CR2"} or \code{"CR3"} with both \code{weights} and
 \code{fixed_effects}, as in estimatr 1.0.6.
 
 The projection identity, the several-factor case, the exact-rank
@@ -57,19 +58,37 @@ and/or fixed effects are present:
 \itemize{
 \item No clusters, no FE: \code{"HC2"} (default), \code{"HC0"}, \code{"HC1"},
 \code{"HC3"}, \code{"classical"}, \code{"stata"}, \code{"none"}.
-\item Clusters, no FE: \code{"CR2"} (default), \code{"CR0"}, \code{"stata"}, \code{"none"}.
+\item Clusters, no FE: \code{"CR2"} (default), \code{"CR0"}, \code{"CR3"}, \code{"stata"},
+\code{"stata_nested"}, \code{"none"}.
 \item No clusters, with FE (any number of factors): \code{"HC2"} (default),
 \code{"HC0"}, \code{"HC1"}, \code{"HC3"}, \code{"classical"}, \code{"stata"}, \code{"none"}. The
 same menu as with no FE at all.
-\item Clusters, with FE: \code{"CR0"} (default), \code{"CR2"}, \code{"stata"},
-\code{"none"}. \code{"CR2"} expands the fixed effects into dummies, so it is not
-the default here; it is refused with \code{weights}.
+\item Clusters, with FE: \code{"CR0"} (default), \code{"CR2"}, \code{"CR3"}, \code{"stata"},
+\code{"stata_nested"}, \code{"none"}. \code{"CR2"} and \code{"CR3"} expand the fixed
+effects into dummies, so neither is the default here; both are refused
+with \code{weights}.
 }
+\code{"CR3"} is the Bell and McCaffrey (2002) jackknife-type estimator: the
+adjustment is the inverse of each cluster's block of I - H rather than its
+inverse square root, and for OLS and WLS it equals the sum of squared
+leave-one-cluster-out changes in the coefficients, with no (S-1)/S
+factor. Its degrees of freedom are Satterthwaite, as for \code{"CR2"}, and it
+matches \code{clubSandwich::vcovCR(type = "CR3")}.
+
 \code{"stata"} means two different things. With no clusters it is exactly
 \code{"HC1"}, and the fitted object reports \code{se_type = "HC1"}. With clusters it
 is \strong{not} an alias for \code{"CR0"}: it is CR0 scaled by Stata's finite-sample
 factor, \code{(J / (J - 1)) * ((N - 1) / (N - K))} on the variance, and the
-object reports \code{se_type = "stata"} to keep the distinction visible.}
+object reports \code{se_type = "stata"} to keep the distinction visible.
+
+Stata itself counts K two ways when a fixed effect is nested in the
+cluster variable, as unit effects clustered by unit are. \code{"stata"} counts
+every absorbed level, as \code{regress} with dummies and \code{areg} do.
+\code{"stata_nested"} leaves out each factor in \code{fixed_effects} whose every
+level sits inside one cluster, as \verb{xtreg, fe}, \code{reghdfe}, and fixest's
+default \code{fixef.K = "nested"} do, and so gives the smaller standard error.
+The two agree when no factor is nested, and without clusters both are
+\code{"HC1"}. Dummies written into the formula are counted in full by either.}
 
 \item{ci}{(optional) Logical. Whether to compute p-values and confidence intervals.}
 
@@ -115,6 +134,34 @@ regressor whose true effect is zero. To check a design directly, scale the
 columns first, since the unscaled condition number of a design in mixed
 units is large for a reason that does not affect the fit:
 \code{kappa(sweep(X, 2, sqrt(colSums(X^2)), "/"), exact = TRUE)}.}
+
+\item{df_type}{(optional) The degrees of freedom for the t tests and
+confidence intervals. \code{NULL}, the default, gives each \code{se_type} its own:
+N - K for \code{"HC0"} through \code{"HC3"} and \code{"classical"}, Satterthwaite for
+\code{"CR2"} and \code{"CR3"}, and J - 1 for \code{"CR0"}, \code{"stata"}, and
+\code{"stata_nested"}. \code{"satterthwaite"} with \code{se_type = "HC2"} gives each
+coefficient, and each hypothesis in \code{\link[=lh_robust]{lh_robust()}}, the Bell and McCaffrey
+(2002) degrees of freedom that Imbens and Kolesar (2016) recommend with
+HC2, computed under a working model of independent errors with variance
+proportional to 1 / \code{weights}. They are clubSandwich's CR2 Satterthwaite
+degrees of freedom with every observation its own cluster and
+\code{inverse_var = TRUE}. They depend on which observations carry a
+coefficient's variance, so a contrast in an interacted model and the same
+contrast fit on the subset get the same degrees of freedom. The estimates
+and standard errors are unchanged. Not available with both \code{weights} and
+\code{fixed_effects}. \code{"welch"} with \code{se_type = "HC2"} gives the
+Welch-Satterthwaite degrees of freedom on a two-group design, an
+intercept and one regressor taking two values, as in \code{y ~ z} with a
+binary \code{z}; weighted or not, \code{lm_robust(y ~ z, se_type = "HC2", df_type = "welch")} is then \code{\link[=difference_in_means]{difference_in_means()}} in every number.
+\code{"satterthwaite"} and \code{"welch"} are one approximation under two working
+models, and on \code{y ~ z} they differ: \code{"satterthwaite"} takes the errors
+to share one variance and gives (1/n1 + 1/n0)^2 divided by
+(1/n1)^2/(n1 - 1) + (1/n0)^2/(n0 - 1), which depends only on the group
+sizes, while \code{"welch"} takes each group's own variance, as \code{t.test()}
+does. On 20 against 40 observations with standard deviations 1 and 3 the
+residual degrees of freedom are 58, \code{"satterthwaite"} gives 38.1, and
+\code{"welch"} gives 50.3. Neither moves the estimate or the standard error.
+\code{"residual"} is accepted where it is the default.}
 }
 \value{
 An object of class \code{"lm_robust"}, a list holding the estimate table in \code{coefficients}, \code{std.error}, \code{df}, \code{statistic},

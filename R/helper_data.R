@@ -11,6 +11,8 @@ clean_model_data <- function(data, datargs, estimator = "") {
 
   stopifnot("`formula` argument must be a formula" = inherits(m_formula, "formula"))
 
+  if (estimator == "iv") m_formula <- iv_two_part_formula(m_formula)
+
   mfargs <- as.list(mfargs)
 
   args_ignored <- c("se_type", "fixed_effects")
@@ -76,6 +78,7 @@ clean_model_data <- function(data, datargs, estimator = "") {
         data.frame(as.factor(fe_formula), stringsAsFactors = TRUE),
         fe_name
       )
+      fe_formula <- stats::as.formula(paste("~", fe_name), env = m_formula_env)
     } else {
       fe_mf <- stats::model.frame.default(fe_formula, data = data, na.action = NULL)
     }
@@ -92,6 +95,7 @@ clean_model_data <- function(data, datargs, estimator = "") {
     mfargs[["fixed_effects"]] <- sym(name)
   } else {
     fe_level_names <- NULL
+    fe_formula <- NULL
   }
 
   # IV needs Formula (for the | separator); everything else uses plain formula
@@ -182,14 +186,16 @@ clean_model_data <- function(data, datargs, estimator = "") {
     outcome = y_resp,
     design_matrix = dm,
     formula = formula,
-    obs_names = obs_names
+    obs_names = obs_names,
+    model_frame = mf
   )
 
   if (estimator == "iv") {
     if (length(formula)[2] != 2) {
       stop(
         "Must specify a `formula` with both regressors and instruments. For ",
-        "example, `formula = y ~ x1 + x2 | x1 + z2`.\n\nSee ?iv_robust."
+        "example, `formula = y ~ x1 + x2 | x1 + z2`, or equivalently ",
+        "`formula = y ~ x1 | x2 | z2`.\n\nSee ?iv_robust."
       )
     }
     im <- stats::model.matrix(terms(formula, rhs = 2), data = mf)
@@ -267,12 +273,23 @@ clean_model_data <- function(data, datargs, estimator = "") {
     }
   }
   ret[["fe_level_names"]] <- fe_level_names
+  ret[["fe_formula"]] <- fe_formula
 
   ret[["terms"]] <- attr(mf, "terms")
   dcs <- attr(ret[["terms"]], "dataClasses")
   drop_vars <- c("(block)", "(cluster)", "(fixed_effects)")
   attr(ret[["terms"]], "dataClasses") <- dcs[setdiff(names(dcs), drop_vars)]
   ret[["xlevels"]] <- .getXlevels(ret[["terms"]], mf)
+
+  # lm's na.action(): the rows dropped for a missing value, in any variable the
+  # fit used, as class "omit". The detail of which variable dropped each row
+  # served the warnings above and is not part of it.
+  na_act <- attr(mf, "na.action")
+  if (!is.null(na_act)) {
+    attr(na_act, "why_omit") <- NULL
+    class(na_act) <- "omit"
+  }
+  ret[["na.action"]] <- na_act
 
   return(ret)
 }
@@ -503,6 +520,32 @@ fe_leverage <- function(fe_codes, w = NULL, leverage = TRUE) {
        leverage = if (unweighted) lev else w * lev)
 }
 
+# The rank `se_type = "stata_nested"` counts in K: that of the fixed effects
+# left once every factor nested in the cluster variable is set aside, which is
+# how Stata's `xtreg, fe` and `reghdfe` and fixest's `fixef.K = "nested"` count
+# them. Nesting is a property of a whole factor, as in fixest: a factor is set
+# aside only when every one of its levels sits inside a single cluster, so a
+# factor with some levels inside one cluster and some spread across several
+# keeps all of them. The absorbed intercept is always counted, so a fit whose
+# every factor is nested has K = rank(X) + 1, which is what `xtreg` and fixest
+# both report. On the #337 data, two-way effects of 97 countries and 25 years
+# clustered by country, this is 25 against `fe_rank`'s 121, and the standard
+# error moves from 0.0136232 to Stata's 0.0133478.
+#' @noRd
+fe_rank_unnested <- function(fe_codes, cluster, w = NULL, fe_rank) {
+  # A zero-weight row is not an observation, so it cannot break a nesting.
+  rows <- if (is.null(w)) seq_along(cluster) else which(w > 0)
+  cl <- match(cluster[rows], unique(cluster[rows]))
+  nested <- vapply(fe_codes, function(f) {
+    f <- f[rows]
+    # Nested exactly when no level pairs with more than one cluster.
+    length(unique(f + max(f) * (cl - 1))) == length(unique(f))
+  }, logical(1))
+  if (!any(nested)) return(fe_rank)
+  if (all(nested)) return(1L)
+  fe_leverage(fe_codes[!nested], w, leverage = FALSE)[["rank"]]
+}
+
 # HC2, HC3 and CR2 are built from the hat values of the full [X | FE dummies]
 # design. Under a single factor those decompose into `fe_leverage` (see
 # demean_fes) and no dummy matrix is needed, but under two or more factors, and
@@ -541,11 +584,15 @@ fe_dummy_matrix <- function(model_data) {
 # user asked for, before check_se_type() fills in a default: a default must
 # never trigger the expansion, which is what keeps absorption fast.
 #' @noRd
-needs_fe_dummies <- function(se_type) {
+needs_fe_dummies <- function(se_type, df_type = NULL, clustered = FALSE) {
   # HC2 and HC3 come from fe_leverage() for any number of factors. CR2 needs
   # the whole per-cluster block of the hat matrix, not just its diagonal, and
-  # has no such decomposition, so it is the only case left that expands.
-  isTRUE(se_type == "CR2")
+  # has no such decomposition, so it is the only case left that expands. HC2's
+  # Satterthwaite degrees of freedom are computed as CR2's, so they expand too;
+  # `se_type` may still be NULL here, which is HC2 without clusters.
+  isTRUE(se_type %in% c("CR2", "CR3")) ||
+    (identical(df_type, "satterthwaite") && !clustered &&
+       (is.null(se_type) || identical(se_type, "HC2")))
 }
 
 # Whether the fit wants the leverage vector. It is asked before check_se_type()
@@ -588,4 +635,33 @@ demean_matrix_by_fes <- function(mat, model_data) {
   colnames(mat) <- orig_colnames
   if (has_int) mat <- mat[, colnames(mat) != "(Intercept)", drop = FALSE]
   mat
+}
+
+# The three-part IV formula `y ~ ex | en | in`, ivreg's syntax since 0.6,
+# names the exogenous regressors once. fixest's `y ~ ex | en ~ in` is not
+# accepted. Everything downstream reads
+# the two-part form, so it is rewritten here as `y ~ en + ex | in + ex`, the
+# order ivreg rewrites it in, so that the coefficients come out in ivreg's (and
+# fixest's and Stata's) order, endogenous first. One- and two-part formulas
+# pass through untouched.
+iv_two_part_formula <- function(formula) {
+  f <- Formula::as.Formula(formula)
+  n_rhs <- length(f)[2L]
+  if (n_rhs > 3L) {
+    stop(
+      "An IV `formula` has at most three parts on the right-hand side, ",
+      "`y ~ exogenous | endogenous | instruments`; this one has ", n_rhs, ".",
+      call. = FALSE
+    )
+  }
+  if (n_rhs < 3L) return(formula)
+  # Pasting the parts, rather than collapsing them with Formula, keeps the
+  # result free of the parentheses `x + (z1 + z2)` that `formula(fit)` and the
+  # first-stage calls would otherwise print.
+  part <- function(i) deparse1(formula(f, lhs = 0L, rhs = i)[[2L]])
+  ex <- part(1L)
+  stats::as.formula(
+    paste(deparse1(formula[[2L]]), "~", part(2L), "+", ex, "|", part(3L), "+", ex),
+    env = environment(formula)
+  )
 }

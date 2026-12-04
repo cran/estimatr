@@ -1,10 +1,9 @@
-add_cis_pvals <- function(return_frame, alpha, ci, ttest = TRUE) {
+add_cis_pvals <- function(return_frame, alpha, ci, ttest = TRUE,
+                          alternative = "two.sided") {
   if (ci) {
     if (alpha <= 0 || alpha >= 1) {
       stop("`alpha` must be numeric between 0 and 1")
     }
-
-    return_frame$statistic <- with(return_frame, coefficients / std.error)
 
     if (ttest) {
       if (any(return_frame$df <= 0, na.rm = TRUE)) {
@@ -15,26 +14,26 @@ add_cis_pvals <- function(return_frame, alpha, ci, ttest = TRUE) {
 
         return_frame$df <- ifelse(return_frame$df <= 0, NA, return_frame$df)
       }
-
-      return_frame$p.value <- with(
-        return_frame,
-        2 * pt(abs(statistic), df = df, lower.tail = FALSE)
-      )
-
-      crit_se <- with(return_frame, qt(1 - alpha / 2, df = df) * std.error)
+      df <- return_frame$df
     } else {
-      return_frame$p.value <- with(
-        return_frame,
-        2 * pnorm(abs(statistic), lower.tail = FALSE)
-      )
-
-      crit_se <- with(return_frame, qnorm(1 - alpha / 2) * std.error)
-
-      return_frame$df <- NA
+      df <- Inf
     }
 
-    return_frame$conf.low <- with(return_frame, coefficients - crit_se)
-    return_frame$conf.high <- with(return_frame, coefficients + crit_se)
+    tested <- test_and_ci(
+      return_frame$coefficients,
+      return_frame$std.error,
+      df = df,
+      alpha = alpha,
+      alternative = alternative
+    )
+    return_frame$statistic <- tested$statistic
+    return_frame$p.value <- tested$p.value
+    return_frame$conf.low <- tested$conf.low
+    return_frame$conf.high <- tested$conf.high
+
+    if (!ttest) {
+      return_frame$df <- NA
+    }
 
     return(as.list(return_frame))
   } else {
@@ -106,6 +105,8 @@ lm_return <- function(return_list, model_data, formula,
               " is constant"
             } else if (length(on) == 1 && abs(b_hat[[on]] - 1) < 1e-7) {
               paste0(" is identical to ", on)
+            } else if (length(on) == 1) {
+              paste0(" is a multiple of ", on)
             } else if (length(on) == 2) {
               paste0(" is a linear combination of ", on[1], " and ", on[2])
             } else {
@@ -203,6 +204,7 @@ lm_return <- function(return_list, model_data, formula,
     return_list[["terms"]] <- model_data$terms
     return_list[["xlevels"]] <- model_data$xlevels
     return_list[["felevels"]] <- model_data$felevels
+    return_list[["fixed_effects_formula"]] <- model_data[["fe_formula"]]
     return_list[["weights"]] <- model_data$weights
     if (is.matrix(model_data$outcome) &&
         is.character(colnames(model_data$outcome))) {
@@ -456,4 +458,82 @@ fe_r2 <- function(yoriginal, residuals_proj, w) {
     ymw <- y - rep(drop(crossprod(w, y) / sum(w)), each = n)
     list(tss = colSums(ymw * ymw * w), rss = colSums(e * e * w))
   }
+}
+
+# An absorbed fit's statistics on the scale of the data. lm_robust_fit() ran on
+# the demeaned outcome, so the R^2, total sum of squares, and F it returns are
+# the projected ones; they are kept under `proj_` names, and the fitted values,
+# R^2, and group effects are rebuilt from `yoriginal`. `model_data` is the
+# object returned by `demean_fes()`, with `Xoriginal` matching the columns of
+# the design the fit used.
+fe_full_scale <- function(return_list, yoriginal, model_data) {
+  for (nm in c("r.squared", "adj.r.squared", "tss", "fstatistic")) {
+    if (!is.null(return_list[[nm]])) {
+      return_list[[paste0("proj_", nm)]] <- return_list[[nm]]
+      return_list[[nm]] <- NULL
+    }
+  }
+
+  residuals_proj <- drop(return_list[["residuals"]])
+  fitted_full <- drop(yoriginal) - residuals_proj
+  # yoriginal comes from the stripped model data, so the names go back on
+  # here, exactly as lm_return() does it for a fit without fixed effects.
+  return_list[["fitted.values"]] <- attach_obs_names(fitted_full, model_data)
+
+  return_list[["fixed_effects"]] <- absorbed_group_effects(
+    return_list[["fitted.values"]], return_list[["coefficients"]], model_data
+  )
+
+  # The fit's own count, which leaves out zero-weight rows.
+  n_obs <- return_list[["nobs"]]
+  ss <- fe_r2(yoriginal, residuals_proj, model_data[["weights"]])
+  r2_full <- 1 - ss[["rss"]] / ss[["tss"]]
+  return_list[["r.squared"]] <- r2_full
+  return_list[["adj.r.squared"]] <- 1 - (1 - r2_full) * (n_obs - 1L) / return_list[["df.residual"]]
+  return_list[["tss"]] <- ss[["tss"]]
+  return_list[["felevels"]] <- model_data[["fe_level_names"]]
+  return_list[["fixed_effects_formula"]] <- model_data[["fe_formula"]]
+  return_list
+}
+
+# A one-sided alternative puts all of alpha in one tail, so its interval is
+# unbounded on the other side, as in stats::t.test(). A normal test passes
+# df = Inf, at which pt() and qt() return pnorm() and qnorm().
+test_and_ci <- function(estimate, std.error, df, alpha,
+                        alternative = "two.sided") {
+  statistic <- estimate / std.error
+
+  if (alternative == "two.sided") {
+    crit_se <- qt(1 - alpha / 2, df = df) * std.error
+    return(list(
+      statistic = statistic,
+      p.value = 2 * pt(abs(statistic), df = df, lower.tail = FALSE),
+      conf.low = estimate - crit_se,
+      conf.high = estimate + crit_se
+    ))
+  }
+
+  crit_se <- qt(1 - alpha, df = df) * std.error
+  unbounded <- ifelse(is.na(crit_se), NA_real_, Inf)
+  if (alternative == "greater") {
+    list(
+      statistic = statistic,
+      p.value = pt(statistic, df = df, lower.tail = FALSE),
+      conf.low = estimate - crit_se,
+      conf.high = unbounded
+    )
+  } else {
+    list(
+      statistic = statistic,
+      p.value = pt(statistic, df = df),
+      conf.low = -unbounded,
+      conf.high = estimate + crit_se
+    )
+  }
+}
+
+# Fits made before `alternative` existed, and lm_robust() fits, carry none.
+fit_alternative <- function(object) {
+  alternative <- object[["alternative"]]
+  if (is.null(alternative)) "two.sided" else alternative[[1]]
 }

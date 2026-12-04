@@ -287,26 +287,27 @@ test_that("an underidentified regressor is NA and the rest of the fit stands", {
   expect_reduces_to(full, lm_robust(Y ~ W, data = b), "flat first stage, exogenous W")
 })
 
-test_that("AER::ivreg agrees where it drops the unidentified regressor", {
-  skip_if_not_installed("AER")
+test_that("ivreg agrees where it drops the unidentified regressor", {
+  skip_if_not_installed("ivreg")
   expect_message(full <- iv_robust(mpg ~ hp + cyl | am, data = mtcars),
                  "collinear with other regressors")
-  aer <- suppressWarnings(AER::ivreg(mpg ~ hp + cyl | am, data = mtcars))
-  expect_equal(coef(full), coef(aer), tolerance = DEG_TOL)
+  ref <- suppressWarnings(ivreg::ivreg(mpg ~ hp + cyl | am, data = mtcars))
+  expect_equal(coef(full), coef(ref), tolerance = DEG_TOL)
 
   b <- flat_iv_data()
   expect_message(full <- iv_robust(Y ~ X + W | Z + W, data = b), "returned as NA: X")
-  expect_equal(coef(full), coef(AER::ivreg(Y ~ X + W | Z + W, data = b)),
+  expect_equal(coef(full), coef(ivreg::ivreg(Y ~ X + W | Z + W, data = b)),
                tolerance = DEG_TOL)
 
-  # Where AER drops by column position it keeps the unidentified regressor
+  # Where ivreg drops by column position it keeps the unidentified regressor
   # instead, and this is the one case the two deliberately disagree. `en`'s
-  # fitted values lie in the span of the intercept and `x1` to 6e-16, so AER's
+  # fitted values lie in the span of the intercept and `x1` to 6e-16, so ivreg's
   # `en` coefficient is that combination wearing `en`'s name, and its residuals
   # are formed from `en` rather than from what was fitted.
-  aer <- AER::ivreg(y ~ en + x1 | x1 + dup, data = d)
-  expect_true(is.na(coef(aer)[["x1"]]))
-  expect_false(is.na(coef(aer)[["en"]]))
+  expect_warning(ref <- ivreg::ivreg(y ~ en + x1 | x1 + dup, data = d),
+                 "instrumental variables are collinear")
+  expect_true(is.na(coef(ref)[["x1"]]))
+  expect_false(is.na(coef(ref)[["en"]]))
   expect_message(full <- iv_robust(y ~ en + x1 | x1 + dup, data = d),
                  "returned as NA: en")
   expect_true(is.na(coef(full)[["en"]]))
@@ -545,6 +546,64 @@ test_that("a cluster-constant coefficient with zero cluster scores is NA", {
   expect_length(hc2$messages, 0)
 })
 
+# The other mechanism under clustering. A one-sided encouragement design, where
+# no one in control takes the treatment, fits the first-stage intercept exactly
+# from the control rows, so every score behind it is zero. The clustered
+# sandwiches round that zero coarser than the numerically-zero tolerance: CR0,
+# stata, and weighted CR2 returned 5e-19, reported as a standard error of 7e-10
+# with p near 0, and unweighted CR2 and CR3 returned a negative diagonal and the
+# singular-design warning. The ?iv_robust example with `clusters = cl` printed
+# that warning from its first stage.
+one_sided <- local({
+  set.seed(343)
+  n <- 200
+  dat <- data.frame(z = rbinom(n, 1, 0.5), cl = rep(1:20, each = 10), w = runif(n))
+  dat$x <- dat$z * rbinom(n, 1, 0.7)
+  dat
+})
+
+test_that("an exactly fitted coefficient is NA under every clustered se_type", {
+  for (st in c("CR0", "CR2", "CR3", "stata")) {
+    for (wt in c(FALSE, TRUE)) {
+      label <- paste(st, if (wt) "weighted" else "unweighted")
+      ws <- character(0)
+      got <- withCallingHandlers(
+        collect_messages(lm_robust(
+          x ~ z, data = one_sided, clusters = cl, se_type = st,
+          weights = if (wt) w else NULL
+        )),
+        warning = function(w) {
+          ws <<- c(ws, conditionMessage(w))
+          invokeRestart("muffleWarning")
+        }
+      )
+      fit <- got$value
+
+      expect_true(is.na(fit$std.error[["(Intercept)"]]), label = label)
+      expect_false(is.na(fit$std.error[["z"]]), label = label)
+      expect_length(ws, 0)
+      # The residuals behind the intercept are zero, so the wording that says
+      # they are not would be false here.
+      expect_true(any(grepl(
+        "every observation that identifies that coefficient is fitted exactly",
+        got$messages, fixed = TRUE
+      )), label = label)
+      expect_false(any(grepl("cluster-level scores", got$messages, fixed = TRUE)),
+                   label = label)
+    }
+  }
+
+  # The classical variance pools the residuals, so the intercept keeps one.
+  classical <- lm_robust(x ~ z, data = one_sided, se_type = "classical")
+  expect_gt(classical$std.error[["(Intercept)"]], 0.01)
+
+  # And the IV fit that reaches it through its first stage is quiet.
+  one_sided$y <- one_sided$x + rnorm(nrow(one_sided))
+  expect_no_warning(suppressMessages(
+    iv_robust(y ~ x | z, data = one_sided, clusters = cl)
+  ))
+})
+
 test_that("a regressor that varies within cluster restores the variance", {
   # The discriminator, checked rather than assumed: the property belongs to
   # regressors that are constant within cluster on a design whose residuals
@@ -611,6 +670,21 @@ test_that("the collinearity message says what the dropped column is spanned by",
   got <- collect_messages(lm_robust(y ~ Z + X_income + X_sum, data = span))
   expect_true(any(grepl(
     "X_sum is a linear combination of Z and X_income", got$messages, fixed = TRUE
+  )))
+
+  # One spanning column at a coefficient other than 1 used to fall through to
+  # the three-or-more branch and print "a linear combination of , and X_income".
+  span$X_double <- 2 * span$X_income
+  got <- collect_messages(lm_robust(y ~ Z + X_income + X_double, data = span))
+  expect_true(any(grepl(
+    "X_double is a multiple of X_income.", got$messages, fixed = TRUE
+  )))
+
+  span$X_three <- span$Z + span$X_income + 1
+  got <- collect_messages(lm_robust(y ~ Z + X_income + X_three, data = span))
+  expect_true(any(grepl(
+    "X_three is a linear combination of (Intercept), Z, and X_income",
+    got$messages, fixed = TRUE
   )))
 })
 
@@ -1003,12 +1077,12 @@ test_that("iv_robust drops the later exogenous column, as ivreg does", {
   reduced <- iv_robust(y ~ en + a1 + a2 | inst + a1 + a2, data = od)
   expect_equal(coef(full)[!is.na(coef(full))], coef(reduced), tolerance = 1e-8)
 
-  skip_if_not_installed("AER")
-  aer <- suppressWarnings(
-    AER::ivreg(y ~ en + a1 + a2 + a3 | inst + a1 + a2 + a3, data = od)
+  skip_if_not_installed("ivreg")
+  ref <- suppressWarnings(
+    ivreg::ivreg(y ~ en + a1 + a2 + a3 | inst + a1 + a2 + a3, data = od)
   )
-  expect_equal(na_names(coef(aer)), "a3")
-  expect_equal(coef(full), coef(aer), tolerance = DEG_TOL)
+  expect_equal(na_names(coef(ref)), "a3")
+  expect_equal(coef(full), coef(ref), tolerance = DEG_TOL)
 })
 
 # try_cholesky selects the arithmetic and never the answer, which means the

@@ -81,6 +81,9 @@ lm_robust(Y_bl ~ Z_bl, data = dat, fixed_effects = ~ block)
 lm_robust(Y_bl ~ Z_bl + factor(block), data = dat)
 
 ## ---------------------------------------------------------------------------------------
+lm_lin(Y_bl ~ Z_bl, covariates = ~ factor(block), data = dat)
+
+## ---------------------------------------------------------------------------------------
 weighted_fit <- lm_robust(Y ~ Z + X, data = dat, weights = W)
 tidy(weighted_fit)
 

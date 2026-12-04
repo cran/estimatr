@@ -40,6 +40,8 @@ test_that("an se_type off the menu is refused, and the menu depends on clusterin
                "with no `clusters`.\nYou passed: HC5", fixed = TRUE)
   expect_error(lm_robust(y ~ x, data = err_data, se_type = "CR2"),
                "reserved for a case with clusters")
+  expect_error(lm_robust(y ~ x, data = err_data, se_type = "CR3"),
+               "reserved for a case with clusters")
   expect_error(iv_robust(y ~ x | z, data = err_data, se_type = "CR0"),
                "reserved for a case with clusters")
   expect_error(lm_robust(y ~ x, data = err_data, clusters = cl, se_type = "HC2"),
@@ -55,6 +57,8 @@ test_that("difference_in_means refuses designs it cannot estimate, and says why"
                "Treatment has > 2 values; must specify both `condition1` and `condition2`")
   expect_error(difference_in_means(y ~ z_within, data = err_data, clusters = cl),
                "All units within a cluster must have the same treatment condition")
+  expect_error(difference_in_means(y ~ z_within, data = err_data, clusters = cl),
+               "use `lm_robust(y ~ z, clusters = cl, se_type = \"CR2\")`", fixed = TRUE)
   expect_error(difference_in_means(y ~ z, data = err_data, blocks = pair, weights = w),
                "Cannot use `weights` with matched pairs design")
 })
@@ -95,6 +99,10 @@ test_that("a formula that does not say what the estimator needs is refused", {
   expect_error(lm_lin(y ~ z, err_data$x, data = err_data),
                "must be specified as a formula")
   expect_error(difference_in_means(y ~ z + x, data = err_data),
+               "must have only one variable on the right-hand side")
+  # horvitz_thompson() read the first right-hand-side variable and fit on it
+  expect_error(horvitz_thompson(y ~ z + x, data = err_data,
+                                condition_prs = c("0" = 0.5, "1" = 0.5)),
                "must have only one variable on the right-hand side")
 })
 

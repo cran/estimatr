@@ -13,6 +13,7 @@
 #' @param subset (optional) A bare (unquoted) expression specifying a subset
 #' @param clusters (optional) A bare (unquoted) name of the cluster variable
 #' @param se_type (optional) The sort of standard error (see [lm_robust()])
+#' @param df_type (optional) The degrees of freedom (see [lm_robust()])
 #' @param ci (optional) Logical. Whether to compute p-values and confidence intervals.
 #' @param alpha (optional) The significance level, 0.05 by default.
 #' @param return_vcov (optional) Logical. Whether to return the vcov matrix.
@@ -67,7 +68,30 @@
 #'   units is large for a reason that does not affect the fit:
 #'   `kappa(sweep(X, 2, sqrt(colSums(X^2)), "/"), exact = TRUE)`.
 #'
-#' @return An object of class `"lm_robust"`, as returned by [lm_robust()],
+#' @details **Factorial designs.** `formula` takes one treatment variable.
+#'   For a two-by-two factorial with covariates, Lin's regression interacts
+#'   every centered covariate with all four cells, and [lm_robust()] writes it
+#'   directly once every term is centered:
+#'   `lm_robust(y ~ z1_c * z2_c * (x1_c + x2_c))`, where `_c` marks a variable
+#'   minus its sample mean. The coefficient on `z1_c` is the effect of `z1`
+#'   averaged over the two conditions of `z2` in proportion to the units each
+#'   received, that on `z2_c` likewise, and `z1_c:z2_c` is the
+#'   difference-in-differences of the covariate-adjusted cell means: each
+#'   cell's own regression on the covariates, evaluated at their overall means.
+#'   `lm_lin(y ~ cell, covariates = ~ x1 + x2)`, with `cell` the four-level
+#'   factor, fits the same model, and the contrast `cell11 - cell10 - cell01`
+#'   has the same estimate and standard error as `z1_c:z2_c`. Without
+#'   covariates, `lm_robust(y ~ z1_c * z2_c)` is all it takes.
+#'
+#'   Two shortcuts give something else. Entering the covariates additively,
+#'   `lm_robust(y ~ z1_c * z2_c + x1_c + x2_c)`, holds all four cells to one
+#'   set of slopes, which is the adjustment Freedman (2008) criticized.
+#'   `lm_lin(y ~ z1, covariates = ~ z2 * (x1 + x2))` fits the right model, but
+#'   `lm_lin()` centers the product `z2:x1` at its own mean, so `z1:z2_c` is
+#'   the difference-in-differences at `x1 = x2 = 0`. It is the adjusted one
+#'   only when the covariates are centered before they are passed in.
+#'
+#' @return An object of class `c("lm_lin", "lm_robust")`, as returned by [lm_robust()],
 #'   with two additions: `scaled_center`, the covariate means used for
 #'   centering (taken after any function in the formula is evaluated), and
 #'   `treatment_levels`. The treatment row of `coefficients` is the estimate
@@ -109,6 +133,19 @@
 #' # Dropping the intercept gives the mean outcome under each condition
 #' lm_lin(y ~ z3 - 1, covariates = ~ x, data = dat)
 #'
+#' # A two-by-two factorial: center every term and interact all of them.
+#' # The interaction is the difference-in-differences of adjusted cell means.
+#' dat$z2 <- rep(c(0, 0, 1, 1), 10)
+#' dat_c <- transform(dat, z1_c = z - mean(z), z2_c = z2 - mean(z2),
+#'                    x_c = x - mean(x))
+#' fit_fac <- lm_robust(y ~ z1_c * z2_c * x_c, data = dat_c)
+#' coef(fit_fac)[c("z1_c", "z2_c", "z1_c:z2_c")]
+#'
+#' # The same interaction from lm_lin() on the four cells
+#' dat$cell <- factor(paste0(dat$z, dat$z2))
+#' fit_cell <- lm_lin(y ~ cell, covariates = ~ x, data = dat)
+#' sum(coef(fit_cell)[c("cell11", "cell10", "cell01")] * c(1, -1, -1))
+#'
 #' @export
 lm_lin <- function(formula,
                    covariates,
@@ -120,7 +157,15 @@ lm_lin <- function(formula,
                    ci = TRUE,
                    alpha = .05,
                    return_vcov = TRUE,
-                   try_cholesky = FALSE) {
+                   try_cholesky = FALSE,
+                   df_type = NULL) {
+
+  # Evaluating through enquo() applies `!!` and `{{ }}` at the call site, as
+  # lm_robust() does, before update() deparses the formula into the full one.
+  formula <- rlang::eval_tidy(rlang::enquo(formula))
+  if (!missing(covariates)) {
+    covariates <- rlang::eval_tidy(rlang::enquo(covariates))
+  }
 
   if (length(all.vars(rlang::f_rhs(formula))) > 1) {
     stop(
@@ -279,7 +324,8 @@ lm_lin <- function(formula,
       return_vcov = return_vcov,
       try_cholesky = try_cholesky,
       has_int = has_intercept,
-      iv_stage = list(0)
+      iv_stage = list(0),
+      df_type = df_type
     )
 
   # Which treatment column each interaction was built from, taken from the
@@ -307,6 +353,12 @@ lm_lin <- function(formula,
   return_list[["treatment_levels"]] <- treatment_levels
 
   return_list[["call"]] <- match.call()
+  return_list[["na.action"]] <- model_data[["na.action"]]
+
+  # A subclass, so that methods and packages such as clubSandwich can tell an
+  # lm_lin fit from an lm_robust one by class rather than by parsing the call
+  # (estimatr #422). Everything still dispatches through lm_robust.
+  class(return_list) <- c("lm_lin", "lm_robust")
 
   return(return_list)
 }

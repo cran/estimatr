@@ -106,6 +106,68 @@ check("lm_robust(fixed_effects = )",
 lm_robust(mpg ~ hp, data = mtcars, weights = wt, se_type = "HC2")$std.error
 
 ## ---------------------------------------------------------------------------------------
+d$y2 <- d$x - d$z + d$inst * d$en
+
+mv_vcov <- function(fit, type, cluster = NULL) {
+  X <- model.matrix(fit)
+  E <- residuals(fit)
+  n <- nrow(X)
+  k <- ncol(X)
+  bread <- solve(crossprod(X))
+  outer_bread <- kronecker(diag(ncol(E)), bread)
+  if (type == "classical") return(kronecker(crossprod(E) / (n - k), bread))
+  H <- X %*% bread %*% t(X)
+  h <- diag(H)
+  omega <- switch(type,
+    HC0 = rep(1, n),
+    HC1 = rep(n / (n - k), n),
+    HC2 = 1 / (1 - h),
+    HC3 = 1 / (1 - h)^2
+  )
+  groups <- if (is.null(cluster)) as.list(seq_len(n)) else split(seq_len(n), cluster)
+  meat <- Reduce(`+`, lapply(seq_along(groups), function(j) {
+    i <- groups[[j]]
+    E_s <- E[i, , drop = FALSE]
+    A_E <- switch(type,
+      CR2 = {
+        ev <- eigen(diag(length(i)) - H[i, i], symmetric = TRUE)
+        ev$vectors %*% diag(1 / sqrt(ev$values), length(i)) %*% t(ev$vectors) %*% E_s
+      },
+      CR3 = solve(diag(length(i)) - H[i, i], E_s),
+      if (is.null(cluster)) E_s * sqrt(omega[i]) else E_s
+    )
+    tcrossprod(as.vector(crossprod(X[i, , drop = FALSE], A_E)))
+  }))
+  outer_bread %*% meat %*% outer_bread
+}
+
+## ---------------------------------------------------------------------------------------
+fit_mv <- lm(cbind(y, y2) ~ z + x, data = d)
+
+rbind(
+  do.call(rbind, lapply(c("classical", "HC0", "HC1", "HC2", "HC3"), function(ty) {
+    cbind(se_type = ty,
+          check(paste0("lm_robust(cbind(y, y2), se_type = '", ty, "')"),
+                lm_robust(cbind(y, y2) ~ z + x, data = d, se_type = ty)$vcov,
+                mv_vcov(fit_mv, ty)))
+  })),
+  do.call(rbind, lapply(c("CR0", "CR2", "CR3"), function(ty) {
+    cbind(se_type = ty,
+          check(paste0("lm_robust(cbind(y, y2), clusters = cl, se_type = '", ty, "')"),
+                lm_robust(cbind(y, y2) ~ z + x, data = d, clusters = cl, se_type = ty)$vcov,
+                mv_vcov(fit_mv, ty, d$cl)))
+  })),
+  cbind(se_type = "stata",
+        check("lm_robust(cbind(y, y2), clusters = cl, se_type = 'stata')",
+              lm_robust(cbind(y, y2) ~ z + x, data = d, clusters = cl, se_type = "stata")$vcov,
+              mv_vcov(fit_mv, "CR0", d$cl) * (20 / 19) * (99 / 97))),
+  cbind(se_type = "HC2, y2 block",
+        check("lm_robust(cbind(y, y2)) y2 block equals lm_robust(y2)",
+              lm_robust(cbind(y, y2) ~ z + x, data = d)$vcov[4:6, 4:6],
+              lm_robust(y2 ~ z + x, data = d)$vcov))
+)
+
+## ---------------------------------------------------------------------------------------
 dd <- d
 dd$x_c <- dd$x - mean(dd$x)
 lin  <- lm_lin(y ~ z, covariates = ~ x, data = d)

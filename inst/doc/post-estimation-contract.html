@@ -1,0 +1,1851 @@
+<!DOCTYPE html>
+
+<html>
+
+<head>
+
+<meta charset="utf-8" />
+<meta name="generator" content="pandoc" />
+<meta http-equiv="X-UA-Compatible" content="IE=EDGE" />
+
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+
+
+
+<title>The post-estimation contract</title>
+
+<script>// Pandoc 2.9 adds attributes on both header and div. We remove the former (to
+// be compatible with the behavior of Pandoc < 2.8).
+document.addEventListener('DOMContentLoaded', function(e) {
+  var hs = document.querySelectorAll("div.section[class*='level'] > :first-child");
+  var i, h, a;
+  for (i = 0; i < hs.length; i++) {
+    h = hs[i];
+    if (!/^h[1-6]$/i.test(h.tagName)) continue;  // it should be a header h1-h6
+    a = h.attributes;
+    while (a.length > 0) h.removeAttribute(a[0].name);
+  }
+});
+</script>
+
+<style type="text/css">
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+span.underline{text-decoration: underline;}
+div.column{display: inline-block; vertical-align: top; width: 50%;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+</style>
+
+
+
+
+
+
+
+<style type="text/css">body {
+background-color: #fff;
+margin: 1em auto;
+max-width: 700px;
+overflow: visible;
+padding-left: 2em;
+padding-right: 2em;
+font-family: "Open Sans", "Helvetica Neue", Helvetica, Arial, sans-serif;
+font-size: 14px;
+line-height: 1.35;
+}
+#TOC {
+clear: both;
+margin: 0 0 10px 10px;
+padding: 4px;
+width: 400px;
+border: 1px solid #CCCCCC;
+border-radius: 5px;
+background-color: #f6f6f6;
+font-size: 13px;
+line-height: 1.3;
+}
+#TOC .toctitle {
+font-weight: bold;
+font-size: 15px;
+margin-left: 5px;
+}
+#TOC ul {
+padding-left: 40px;
+margin-left: -1.5em;
+margin-top: 5px;
+margin-bottom: 5px;
+}
+#TOC ul ul {
+margin-left: -2em;
+}
+#TOC li {
+line-height: 16px;
+}
+table {
+margin: 1em auto;
+border-width: 1px;
+border-color: #DDDDDD;
+border-style: outset;
+border-collapse: collapse;
+}
+table th {
+border-width: 2px;
+padding: 5px;
+border-style: inset;
+}
+table td {
+border-width: 1px;
+border-style: inset;
+line-height: 18px;
+padding: 5px 5px;
+}
+table, table th, table td {
+border-left-style: none;
+border-right-style: none;
+}
+table thead, table tr.even {
+background-color: #f7f7f7;
+}
+p {
+margin: 0.5em 0;
+}
+blockquote {
+background-color: #f6f6f6;
+padding: 0.25em 0.75em;
+}
+hr {
+border-style: solid;
+border: none;
+border-top: 1px solid #777;
+margin: 28px 0;
+}
+dl {
+margin-left: 0;
+}
+dl dd {
+margin-bottom: 13px;
+margin-left: 13px;
+}
+dl dt {
+font-weight: bold;
+}
+ul {
+margin-top: 0;
+}
+ul li {
+list-style: circle outside;
+}
+ul ul {
+margin-bottom: 0;
+}
+pre, code {
+background-color: #f7f7f7;
+border-radius: 3px;
+color: #333;
+white-space: pre-wrap; 
+}
+pre {
+border-radius: 3px;
+margin: 5px 0px 10px 0px;
+padding: 10px;
+}
+pre:not([class]) {
+background-color: #f7f7f7;
+}
+code {
+font-family: Consolas, Monaco, 'Courier New', monospace;
+font-size: 85%;
+}
+p > code, li > code {
+padding: 2px 0px;
+}
+div.figure {
+text-align: center;
+}
+img {
+background-color: #FFFFFF;
+padding: 2px;
+border: 1px solid #DDDDDD;
+border-radius: 3px;
+border: 1px solid #CCCCCC;
+margin: 0 5px;
+}
+h1 {
+margin-top: 0;
+font-size: 35px;
+line-height: 40px;
+}
+h2 {
+border-bottom: 4px solid #f7f7f7;
+padding-top: 10px;
+padding-bottom: 2px;
+font-size: 145%;
+}
+h3 {
+border-bottom: 2px solid #f7f7f7;
+padding-top: 10px;
+font-size: 120%;
+}
+h4 {
+border-bottom: 1px solid #f7f7f7;
+margin-left: 8px;
+font-size: 105%;
+}
+h5, h6 {
+border-bottom: 1px solid #ccc;
+font-size: 105%;
+}
+a {
+color: #0033dd;
+text-decoration: none;
+}
+a:hover {
+color: #6666ff; }
+a:visited {
+color: #800080; }
+a:visited:hover {
+color: #BB00BB; }
+a[href^="http:"] {
+text-decoration: underline; }
+a[href^="https:"] {
+text-decoration: underline; }
+
+code > span.kw { color: #555; font-weight: bold; } 
+code > span.dt { color: #902000; } 
+code > span.dv { color: #40a070; } 
+code > span.bn { color: #d14; } 
+code > span.fl { color: #d14; } 
+code > span.ch { color: #d14; } 
+code > span.st { color: #d14; } 
+code > span.co { color: #888888; font-style: italic; } 
+code > span.ot { color: #007020; } 
+code > span.al { color: #ff0000; font-weight: bold; } 
+code > span.fu { color: #900; font-weight: bold; } 
+code > span.er { color: #a61717; background-color: #e3d2d2; } 
+</style>
+
+
+
+
+</head>
+
+<body>
+
+
+
+
+<h1 class="title toc-ignore">The post-estimation contract</h1>
+
+
+
+<p>A fitted <code>lm_robust</code> object is handed to many functions
+estimatr did not write: <code>coef()</code>, <code>predict()</code>,
+<code>confint()</code>, <code>anova()</code>, <code>hatvalues()</code>,
+<code>sandwich::vcovHC()</code>, and dozens more. Some of these have
+estimatr methods, some fall through to a method written for
+<code>lm</code>, and some have no business running on a fit that does
+not store residuals or a QR decomposition. The post-estimation contract
+records, for every one of 72 probes on each of 11 fits, what estimatr
+promises the call will do. The table below is rendered from
+<code>inst/contract/contract.csv</code>, the same file the test suite
+reads, so the page cannot drift from what is checked.</p>
+<div id="the-promises" class="section level2">
+<h2>The promises</h2>
+<p>Each cell carries exactly one promise:</p>
+<table>
+<colgroup>
+<col width="33%" />
+<col width="33%" />
+<col width="33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>code</th>
+<th>promise</th>
+<th>meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>=</code></td>
+<td>agrees</td>
+<td>returns the same answer as the call on the reference fit
+(<code>lm()</code>, or <code>ivreg::ivreg()</code> for the IV fits), or
+on a stated reference</td>
+</tr>
+<tr class="even">
+<td><code>R</code></td>
+<td>refuses</td>
+<td>stops with estimatr’s own message saying the generic is not
+available for this fit</td>
+</tr>
+<tr class="odd">
+<td><code>E</code></td>
+<td>errors</td>
+<td>stops, rather than return something that would mislead</td>
+</tr>
+<tr class="even">
+<td><code>~</code></td>
+<td>returns</td>
+<td>returns a value, with no reference answer to hold it to</td>
+</tr>
+<tr class="odd">
+<td><code>!</code></td>
+<td>known_wrong</td>
+<td>a recorded gap; the test fails if it starts agreeing, so a fix is
+entered here</td>
+</tr>
+</tbody>
+</table>
+<p>Across the 792 cells: 388 agree, 156 refuse, 223 error, 24 return, 1
+are known wrong, and 0 make no promise.</p>
+<p>The test (<code>tests/testthat/test_contract.R</code>) runs each
+probe in a fresh R process holding estimatr and only the packages that
+probe needs, and runs the reference in a process that never loads
+estimatr. Isolation matters here: <code>clubSandwich</code> replaces
+estimatr’s <code>bread()</code> and <code>model.frame()</code> methods
+when it is loaded second, and <code>performance</code> registers a
+<code>logLik()</code> method for <code>iv_robust</code>, so a probe run
+beside them measures them rather than estimatr.</p>
+</div>
+<div id="what-decides-a-cell" class="section level2">
+<h2>What decides a cell</h2>
+<p>One rule assigns every promise, so that the next generic is placed by
+it rather than by taste.</p>
+<ul>
+<li>A cell <strong>agrees</strong> wherever <code>lm()</code> or
+<code>ivreg::ivreg()</code> answers the same call and the fit stores
+what the answer needs. Where estimatr has a method, it returns that
+answer; where it has none, the fall-through must already be right.</li>
+<li>A cell <strong>refuses</strong> where the reference answers but the
+fit cannot, and the message names what the fit lacks:
+<code>difference_in_means()</code> and <code>horvitz_thompson()</code>
+store no residuals and no design, a fit with several outcomes has one
+residual matrix for them all, and case-deletion diagnostics need
+leave-one-out refits that are not computed. A refusal replaces a
+<code>NULL</code>, a wrong number, or an unhelpful error with a
+sentence; it never replaces a working answer.</li>
+<li>A cell <strong>errors</strong> where no package should answer.
+<code>logLik()</code>, <code>AIC()</code>, and <code>BIC()</code> are
+the case to know: the estimators assume no distribution, and estimatr
+registers no <code>logLik()</code> on any class, because performance
+registers one for <code>iv_robust()</code> fits and a refusal on
+<code>lm_robust()</code> fits alone would make the answer depend on
+which package loaded last. The rest are generics that read internals an
+estimatr fit does not have, such as <code>qr()</code>,
+<code>effects()</code>, <code>alias()</code>, and
+<code>anova()</code>.</li>
+<li>A cell <strong>returns</strong> where there is no reference to hold
+the value to: the fit-level generics on <code>horvitz_thompson()</code>,
+which has no reference fit; <code>summary(fit)$fstatistic</code> where
+the fit’s F statistic is a robust Wald statistic rather than
+<code>lm()</code>’s; and <code>terms()</code> and <code>labels()</code>
+on <code>lm_lin()</code>, whose translated formula has no
+counterpart.</li>
+</ul>
+<p>An agreeing cell holds only while the data is what the fit used. A
+fit stores no model frame, so <code>model.frame()</code>,
+<code>model.matrix()</code>, <code>hatvalues()</code>,
+<code>augment()</code>, and the sandwich methods rebuild it from the
+call. Each rebuild is checked against the fitted values, residuals,
+weights, and coefficients the fit does store, and if the data has been
+edited, shortened, or reordered since, the method stops and names what
+differs rather than answer for another model.</p>
+</div>
+<div id="the-fits" class="section level2">
+<h2>The fits</h2>
+<p>All eleven are fit to one simulated dataset of 60 rows with a binary
+treatment <code>z</code>, a covariate <code>x</code>, a binary
+instrument <code>iv</code>, ten clusters <code>g</code>, a four-level
+factor <code>f</code>, weights <code>w</code> (three of them zero), and
+a second outcome <code>y2</code>.</p>
+<table>
+<colgroup>
+<col width="33%" />
+<col width="33%" />
+<col width="33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>fit</th>
+<th>estimatr call</th>
+<th>reference</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>lm_plain</code></td>
+<td><code>lm_robust(y ~ x + z, d)</code></td>
+<td><code>lm(y ~ x + z, d)</code></td>
+</tr>
+<tr class="even">
+<td><code>lm_wt0</code></td>
+<td><code>lm_robust(y ~ x + z, d, weights = w)</code></td>
+<td><code>lm(y ~ x + z, d, weights = w)</code></td>
+</tr>
+<tr class="odd">
+<td><code>lm_cl</code></td>
+<td><code>lm_robust(y ~ x + z, d, clusters = g)</code></td>
+<td><code>lm(y ~ x + z, d)</code></td>
+</tr>
+<tr class="even">
+<td><code>lm_fe</code></td>
+<td><code>lm_robust(y ~ x + z, d, fixed_effects = ~f)</code></td>
+<td><code>lm(y ~ x + z + f, d)</code></td>
+</tr>
+<tr class="odd">
+<td><code>lm_mv</code></td>
+<td><code>lm_robust(cbind(y, y2) ~ x + z, d)</code></td>
+<td><code>lm(cbind(y, y2) ~ x + z, d)</code></td>
+</tr>
+<tr class="even">
+<td><code>lm_lin</code></td>
+<td><code>lm_lin(y ~ z, ~x, d)</code></td>
+<td><code>lm(y ~ z + x_c + z:x_c, d)</code></td>
+</tr>
+<tr class="odd">
+<td><code>iv_plain</code></td>
+<td><code>iv_robust(y ~ z + x \| iv + x, d)</code></td>
+<td><code>ivreg::ivreg(y ~ z + x \| iv + x, data = d)</code></td>
+</tr>
+<tr class="even">
+<td><code>iv_cl</code></td>
+<td><code>iv_robust(y ~ z + x \| iv + x, d, clusters = g)</code></td>
+<td><code>ivreg::ivreg(y ~ z + x \| iv + x, data = d)</code></td>
+</tr>
+<tr class="odd">
+<td><code>dim</code></td>
+<td><code>difference_in_means(y ~ z, d)</code></td>
+<td><code>lm(y ~ z, d)</code></td>
+</tr>
+<tr class="even">
+<td><code>ht</code></td>
+<td><code>horvitz_thompson(y ~ z, d, condition_prs = ...)</code></td>
+<td>none</td>
+</tr>
+<tr class="odd">
+<td><code>lh</code></td>
+<td><code>lh_robust(y ~ x + z, data = d, linear_hypothesis = &quot;z = 0&quot;)</code></td>
+<td><code>lm(y ~ x + z, d)</code></td>
+</tr>
+</tbody>
+</table>
+<p>The reference fits report classical variances, so a cell that
+concerns a variance, a standard error, or an interval refers instead to
+the variance estimatr reports by default:
+<code>sandwich::vcovHC(ref, type = &quot;HC2&quot;)</code>, or
+<code>clubSandwich::vcovCR(ref, type = &quot;CR2&quot;)</code> with Satterthwaite
+degrees of freedom for the clustered fits. <code>lm_wt0</code>’s
+variances refer to the same regression on its positive-weight rows,
+because <code>sandwich</code> counts zero-weight rows as observations.
+<code>x_c</code> is <code>x</code> centered, as <code>lm_lin()</code>
+centers it. <code>dim</code> and <code>ht</code> equal a regression on
+<code>z</code> only where a row says so.</p>
+</div>
+<div id="the-contract" class="section level2">
+<h2>The contract</h2>
+<table>
+<colgroup>
+<col width="47%" />
+<col width="6%" />
+<col width="5%" />
+<col width="4%" />
+<col width="4%" />
+<col width="4%" />
+<col width="5%" />
+<col width="6%" />
+<col width="4%" />
+<col width="3%" />
+<col width="2%" />
+<col width="2%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">call</th>
+<th align="center">lm_plain</th>
+<th align="center">lm_wt0</th>
+<th align="center">lm_cl</th>
+<th align="center">lm_fe</th>
+<th align="center">lm_mv</th>
+<th align="center">lm_lin</th>
+<th align="center">iv_plain</th>
+<th align="center">iv_cl</th>
+<th align="center">dim</th>
+<th align="center">ht</th>
+<th align="center">lh</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left"><code>coef(fit)</code></td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">~</td>
+<td align="center">=</td>
+</tr>
+<tr class="even">
+<td align="left"><code>coefficients(fit)</code></td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">~</td>
+<td align="center">=</td>
+</tr>
+<tr class="odd">
+<td align="left"><code>residuals(fit)</code></td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">R</td>
+<td align="center">R</td>
+<td align="center">=</td>
+</tr>
+<tr class="even">
+<td align="left"><code>resid(fit)</code></td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">R</td>
+<td align="center">R</td>
+<td align="center">=</td>
+</tr>
+<tr class="odd">
+<td align="left"><code>fitted(fit)</code></td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">R</td>
+<td align="center">R</td>
+<td align="center">=</td>
+</tr>
+<tr class="even">
+<td align="left"><code>fitted.values(fit)</code></td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">R</td>
+<td align="center">R</td>
+<td align="center">=</td>
+</tr>
+<tr class="odd">
+<td align="left"><code>predict(fit, newdata = d)</code></td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">R</td>
+<td align="center">R</td>
+<td align="center">=</td>
+</tr>
+<tr class="even">
+<td align="left"><code>predict(fit, newdata = d, se.fit = TRUE)$se.fit</code></td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">R</td>
+<td align="center">R</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">R</td>
+<td align="center">R</td>
+<td align="center">=</td>
+</tr>
+<tr class="odd">
+<td align="left"><code>predict(fit)</code></td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">R</td>
+<td align="center">R</td>
+<td align="center">=</td>
+</tr>
+<tr class="even">
+<td align="left"><code>confint(fit)</code></td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">~</td>
+<td align="center">=</td>
+</tr>
+<tr class="odd">
+<td align="left"><code>vcov(fit)</code></td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">~</td>
+<td align="center">=</td>
+</tr>
+<tr class="even">
+<td align="left"><code>nobs(fit)</code></td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">~</td>
+<td align="center">=</td>
+</tr>
+<tr class="odd">
+<td align="left"><code>df.residual(fit)</code></td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">R</td>
+<td align="center">R</td>
+<td align="center">=</td>
+</tr>
+<tr class="even">
+<td align="left"><code>deviance(fit)</code></td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">R</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">R</td>
+<td align="center">R</td>
+<td align="center">=</td>
+</tr>
+<tr class="odd">
+<td align="left"><code>as.numeric(logLik(fit))</code></td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+</tr>
+<tr class="even">
+<td align="left"><code>AIC(fit)</code></td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+</tr>
+<tr class="odd">
+<td align="left"><code>BIC(fit)</code></td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+</tr>
+<tr class="even">
+<td align="left"><code>extractAIC(fit)</code></td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+</tr>
+<tr class="odd">
+<td align="left"><code>sigma(fit)</code></td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">R</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">R</td>
+<td align="center">R</td>
+<td align="center">=</td>
+</tr>
+<tr class="even">
+<td align="left"><code>format(formula(fit))</code></td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">~</td>
+<td align="center">=</td>
+</tr>
+<tr class="odd">
+<td align="left"><code>attr(terms(fit), &quot;term.labels&quot;)</code></td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">~</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">R</td>
+<td align="center">R</td>
+<td align="center">=</td>
+</tr>
+<tr class="even">
+<td align="left"><code>mf &lt;- model.frame(fit); as.matrix(mf[vapply(mf, is.numeric, TRUE)])</code></td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">R</td>
+<td align="center">R</td>
+<td align="center">=</td>
+</tr>
+<tr class="odd">
+<td align="left"><code>model.matrix(fit)</code></td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">R</td>
+<td align="center">R</td>
+<td align="center">=</td>
+</tr>
+<tr class="even">
+<td align="left"><code>model.matrix(fit, data = transform(d, x = x + 1, x_c = x_c + 1))</code></td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">R</td>
+<td align="center">R</td>
+<td align="center">=</td>
+</tr>
+<tr class="odd">
+<td align="left"><code>family(fit)$family</code></td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+</tr>
+<tr class="even">
+<td align="left"><code>weights(fit)</code></td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">~</td>
+<td align="center">=</td>
+</tr>
+<tr class="odd">
+<td align="left"><code>case.names(fit)</code></td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">R</td>
+<td align="center">R</td>
+<td align="center">=</td>
+</tr>
+<tr class="even">
+<td align="left"><code>variable.names(fit)</code></td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">R</td>
+<td align="center">R</td>
+<td align="center">=</td>
+</tr>
+<tr class="odd">
+<td align="left"><code>labels(fit)</code></td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">~</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">R</td>
+<td align="center">R</td>
+<td align="center">=</td>
+</tr>
+<tr class="even">
+<td align="left"><code>unlist(dummy.coef(fit))</code></td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+</tr>
+<tr class="odd">
+<td align="left"><code>effects(fit)</code></td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+</tr>
+<tr class="even">
+<td align="left"><code>alias(fit)$Complete</code></td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+</tr>
+<tr class="odd">
+<td align="left"><code>qr(fit)$rank</code></td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+</tr>
+<tr class="even">
+<td align="left"><code>kappa(fit)</code></td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+</tr>
+<tr class="odd">
+<td align="left"><code>proj(fit)</code></td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+</tr>
+<tr class="even">
+<td align="left"><code>hatvalues(fit)</code></td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">R</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">R</td>
+<td align="center">R</td>
+<td align="center">=</td>
+</tr>
+<tr class="odd">
+<td align="left"><code>cooks.distance(fit)</code></td>
+<td align="center">R</td>
+<td align="center">R</td>
+<td align="center">R</td>
+<td align="center">R</td>
+<td align="center">R</td>
+<td align="center">R</td>
+<td align="center">R</td>
+<td align="center">R</td>
+<td align="center">R</td>
+<td align="center">R</td>
+<td align="center">R</td>
+</tr>
+<tr class="even">
+<td align="left"><code>influence(fit)$hat</code></td>
+<td align="center">R</td>
+<td align="center">R</td>
+<td align="center">R</td>
+<td align="center">R</td>
+<td align="center">R</td>
+<td align="center">R</td>
+<td align="center">R</td>
+<td align="center">R</td>
+<td align="center">R</td>
+<td align="center">R</td>
+<td align="center">R</td>
+</tr>
+<tr class="odd">
+<td align="left"><code>lm.influence(fit)$hat</code></td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">R</td>
+<td align="center">R</td>
+<td align="center">E</td>
+</tr>
+<tr class="even">
+<td align="left"><code>influence.measures(fit)$infmat</code></td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">R</td>
+<td align="center">R</td>
+<td align="center">E</td>
+</tr>
+<tr class="odd">
+<td align="left"><code>dfbeta(fit)</code></td>
+<td align="center">R</td>
+<td align="center">R</td>
+<td align="center">R</td>
+<td align="center">R</td>
+<td align="center">R</td>
+<td align="center">R</td>
+<td align="center">R</td>
+<td align="center">R</td>
+<td align="center">R</td>
+<td align="center">R</td>
+<td align="center">R</td>
+</tr>
+<tr class="even">
+<td align="left"><code>dfbetas(fit)</code></td>
+<td align="center">R</td>
+<td align="center">R</td>
+<td align="center">R</td>
+<td align="center">R</td>
+<td align="center">R</td>
+<td align="center">R</td>
+<td align="center">R</td>
+<td align="center">R</td>
+<td align="center">R</td>
+<td align="center">R</td>
+<td align="center">R</td>
+</tr>
+<tr class="odd">
+<td align="left"><code>rstandard(fit)</code></td>
+<td align="center">R</td>
+<td align="center">R</td>
+<td align="center">R</td>
+<td align="center">R</td>
+<td align="center">R</td>
+<td align="center">R</td>
+<td align="center">R</td>
+<td align="center">R</td>
+<td align="center">R</td>
+<td align="center">R</td>
+<td align="center">R</td>
+</tr>
+<tr class="even">
+<td align="left"><code>rstudent(fit)</code></td>
+<td align="center">R</td>
+<td align="center">R</td>
+<td align="center">R</td>
+<td align="center">R</td>
+<td align="center">R</td>
+<td align="center">R</td>
+<td align="center">R</td>
+<td align="center">R</td>
+<td align="center">R</td>
+<td align="center">R</td>
+<td align="center">R</td>
+</tr>
+<tr class="odd">
+<td align="left"><code>add1(fit, ~. + x2, data = d)</code></td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">R</td>
+<td align="center">R</td>
+<td align="center">E</td>
+</tr>
+<tr class="even">
+<td align="left"><code>drop1(fit)</code></td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">R</td>
+<td align="center">R</td>
+<td align="center">E</td>
+</tr>
+<tr class="odd">
+<td align="left"><code>formula(step(fit, trace = 0))</code></td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">R</td>
+<td align="center">R</td>
+<td align="center">E</td>
+</tr>
+<tr class="even">
+<td align="left"><code>anova(fit)</code></td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+</tr>
+<tr class="odd">
+<td align="left"><code>anova(fit, update(fit, . ~ . - x))</code></td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+</tr>
+<tr class="even">
+<td align="left"><code>coef(update(fit, . ~ . - x))</code></td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">R</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">~</td>
+<td align="center">=</td>
+</tr>
+<tr class="odd">
+<td align="left"><code>coef(update(fit, . ~ . + x2))</code></td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">R</td>
+<td align="center">R</td>
+<td align="center">=</td>
+</tr>
+<tr class="even">
+<td align="left"><code>simulate(fit, 1)</code></td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+</tr>
+<tr class="odd">
+<td align="left"><code>plot(fit, which = 1)</code></td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+</tr>
+<tr class="even">
+<td align="left"><code>coef(summary(fit))</code></td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">~</td>
+<td align="center">=</td>
+</tr>
+<tr class="odd">
+<td align="left"><code>summary(fit)$sigma</code></td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">~</td>
+<td align="center">=</td>
+</tr>
+<tr class="even">
+<td align="left"><code>summary(fit)$r.squared</code></td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">~</td>
+<td align="center">=</td>
+</tr>
+<tr class="odd">
+<td align="left"><code>summary(fit)$fstatistic</code></td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">~</td>
+<td align="center">~</td>
+<td align="center">~</td>
+<td align="center">=</td>
+<td align="center">~</td>
+<td align="center">~</td>
+<td align="center">~</td>
+<td align="center">~</td>
+<td align="center">=</td>
+</tr>
+<tr class="even">
+<td align="left"><code>fit$model</code></td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">~</td>
+<td align="center">=</td>
+</tr>
+<tr class="odd">
+<td align="left"><code>fit$na.action</code></td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">~</td>
+<td align="center">=</td>
+</tr>
+<tr class="even">
+<td align="left"><code>sandwich::bread(fit)</code></td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">R</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">R</td>
+<td align="center">R</td>
+<td align="center">=</td>
+</tr>
+<tr class="odd">
+<td align="left"><code>sandwich::estfun(fit)</code></td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">R</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">R</td>
+<td align="center">R</td>
+<td align="center">=</td>
+</tr>
+<tr class="even">
+<td align="left"><code>sandwich::meat(fit)</code></td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">R</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">R</td>
+<td align="center">R</td>
+<td align="center">=</td>
+</tr>
+<tr class="odd">
+<td align="left"><code>sandwich::sandwich(fit)</code></td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">R</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">R</td>
+<td align="center">R</td>
+<td align="center">=</td>
+</tr>
+<tr class="even">
+<td align="left"><code>sandwich::vcovHC(fit, type = &quot;HC2&quot;)</code></td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">R</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">R</td>
+<td align="center">R</td>
+<td align="center">=</td>
+</tr>
+<tr class="odd">
+<td align="left"><code>sandwich::vcovHC(fit, type = &quot;HC3&quot;)</code></td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">R</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">R</td>
+<td align="center">R</td>
+<td align="center">=</td>
+</tr>
+<tr class="even">
+<td align="left"><code>sandwich::vcovHC(fit, type = &quot;HC0&quot;)</code></td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">R</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">R</td>
+<td align="center">R</td>
+<td align="center">=</td>
+</tr>
+<tr class="odd">
+<td align="left"><code>sandwich::vcovCL(fit, cluster = d$g)</code></td>
+<td align="center">=</td>
+<td align="center">E</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">R</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">R</td>
+<td align="center">R</td>
+<td align="center">=</td>
+</tr>
+<tr class="even">
+<td align="left"><code>sandwich::vcovCL(fit, cluster = d$g, type = &quot;HC2&quot;)</code></td>
+<td align="center">=</td>
+<td align="center">E</td>
+<td align="center">=</td>
+<td align="center">!</td>
+<td align="center">R</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">R</td>
+<td align="center">R</td>
+<td align="center">=</td>
+</tr>
+<tr class="odd">
+<td align="left"><code>sandwich::vcovHAC(fit)</code></td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">~</td>
+<td align="center">R</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">R</td>
+<td align="center">R</td>
+<td align="center">=</td>
+</tr>
+<tr class="even">
+<td align="left"><code>sandwich::vcovBS(fit, R = 20)</code></td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+<td align="center">E</td>
+</tr>
+<tr class="odd">
+<td align="left"><code>sandwich::vcovOPG(fit)</code></td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">~</td>
+<td align="center">R</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">R</td>
+<td align="center">R</td>
+<td align="center">=</td>
+</tr>
+<tr class="even">
+<td align="left"><code>bread(fit) %*% meat(fit) %*% bread(fit) / nobs(fit)</code></td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">R</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">=</td>
+<td align="center">R</td>
+<td align="center">R</td>
+<td align="center">=</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div id="why-each-refusal" class="section level2">
+<h2>Why each refusal</h2>
+<p>A refusal names what the fit lacks. These are the messages, and the
+cells that carry them:</p>
+<table>
+<colgroup>
+<col width="35%" />
+<col width="40%" />
+<col width="23%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">message</th>
+<th align="left">cells</th>
+<th align="left">fits</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">Can’t set <code>se.fit</code> == TRUE with multivariate
+outcome</td>
+<td align="left">predict</td>
+<td align="left">lm_mv</td>
+</tr>
+<tr class="even">
+<td align="left">Can’t set <code>se.fit</code> or <code>interval</code>
+with <code>fixed_effects</code></td>
+<td align="left">predict</td>
+<td align="left">lm_fe</td>
+</tr>
+<tr class="odd">
+<td align="left"><code>bread()</code> is not available</td>
+<td align="left">bread, sandwich</td>
+<td align="left">lm_mv, dim, ht</td>
+</tr>
+<tr class="even">
+<td align="left"><code>cooks.distance()</code> is not available</td>
+<td align="left">cooks.distance</td>
+<td align="left">lm_plain, lm_wt0, lm_cl, lm_fe, lm_mv, lm_lin,
+iv_plain, iv_cl, lh</td>
+</tr>
+<tr class="odd">
+<td align="left"><code>deviance()</code> is not available</td>
+<td align="left">deviance, sigma</td>
+<td align="left">lm_mv</td>
+</tr>
+<tr class="even">
+<td align="left"><code>dfbeta()</code> is not available</td>
+<td align="left">dfbeta</td>
+<td align="left">lm_plain, lm_wt0, lm_cl, lm_fe, lm_mv, lm_lin,
+iv_plain, iv_cl, lh</td>
+</tr>
+<tr class="odd">
+<td align="left"><code>dfbetas()</code> is not available</td>
+<td align="left">dfbetas</td>
+<td align="left">lm_plain, lm_wt0, lm_cl, lm_fe, lm_mv, lm_lin,
+iv_plain, iv_cl, lh</td>
+</tr>
+<tr class="even">
+<td align="left"><code>estfun()</code> is not available</td>
+<td align="left">estfun, meat, vcovHC, vcovCL, vcovHAC, vcovOPG</td>
+<td align="left">lm_mv, dim, ht</td>
+</tr>
+<tr class="odd">
+<td align="left"><code>fitted()</code> is not available</td>
+<td align="left">fitted.values</td>
+<td align="left">ht</td>
+</tr>
+<tr class="even">
+<td align="left"><code>hatvalues()</code> is not available</td>
+<td align="left">hatvalues</td>
+<td align="left">lm_mv</td>
+</tr>
+<tr class="odd">
+<td align="left"><code>influence()</code> is not available</td>
+<td align="left">influence</td>
+<td align="left">lm_plain, lm_wt0, lm_cl, lm_fe, lm_mv, lm_lin,
+iv_plain, iv_cl, lh</td>
+</tr>
+<tr class="even">
+<td align="left"><code>model.matrix()</code> is not available</td>
+<td align="left">vcovHC</td>
+<td align="left">dim, ht</td>
+</tr>
+<tr class="odd">
+<td align="left"><code>residuals()</code> is not available</td>
+<td align="left">resid, lm.influence, influence.measures</td>
+<td align="left">dim, ht</td>
+</tr>
+<tr class="even">
+<td align="left"><code>rstandard()</code> is not available</td>
+<td align="left">rstandard</td>
+<td align="left">lm_plain, lm_wt0, lm_cl, lm_fe, lm_mv, lm_lin,
+iv_plain, iv_cl, lh</td>
+</tr>
+<tr class="odd">
+<td align="left"><code>rstudent()</code> is not available</td>
+<td align="left">rstudent</td>
+<td align="left">lm_plain, lm_wt0, lm_cl, lm_fe, lm_mv, lm_lin,
+iv_plain, iv_cl, lh</td>
+</tr>
+<tr class="even">
+<td align="left"><code>terms()</code> is not available</td>
+<td align="left">add1, drop1, step</td>
+<td align="left">dim, ht</td>
+</tr>
+<tr class="odd">
+<td align="left">cannot remove every covariate</td>
+<td align="left">update</td>
+<td align="left">lm_lin</td>
+</tr>
+<tr class="even">
+<td align="left">not built from a design matrix</td>
+<td align="left">terms, model.matrix, bread</td>
+<td align="left">dim, ht</td>
+</tr>
+<tr class="odd">
+<td align="left">only one variable on the right-hand side</td>
+<td align="left">update</td>
+<td align="left">dim, ht</td>
+</tr>
+<tr class="even">
+<td align="left">the estimator has no residuals</td>
+<td align="left">df.residual</td>
+<td align="left">dim, ht</td>
+</tr>
+<tr class="odd">
+<td align="left">the estimator has no residuals or fitted values</td>
+<td align="left">residuals, resid, fitted, fitted.values, deviance,
+sigma</td>
+<td align="left">dim, ht</td>
+</tr>
+<tr class="even">
+<td align="left">the estimator is not built from a design matrix</td>
+<td align="left">predict, variable.names, labels, hatvalues,
+cooks.distance, influence, dfbeta, dfbetas, rstandard, rstudent,
+estfun</td>
+<td align="left">dim, ht</td>
+</tr>
+<tr class="odd">
+<td align="left">the estimator is not built from a design matrix, so
+there is no bread to pair with <code>sandwich::meat()</code></td>
+<td align="left">bread</td>
+<td align="left">dim, ht</td>
+</tr>
+<tr class="even">
+<td align="left">the rows used are not stored on the fit</td>
+<td align="left">model.frame, case.names</td>
+<td align="left">dim, ht</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div id="decisions" class="section level2">
+<h2>Decisions</h2>
+<p>Some cells could reasonably have gone either way: whether
+<code>df.residual()</code> reports N - K or the cluster-adjusted degrees
+of freedom, whether <code>logLik()</code> on a robust fit should exist
+at all. Where a cell’s promise was a choice rather than a consequence,
+the maintainer’s decision is recorded beside it:</p>
+<table>
+<colgroup>
+<col width="33%" />
+<col width="1%" />
+<col width="47%" />
+<col width="17%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">decision</th>
+<th align="left">promise</th>
+<th align="left">generics</th>
+<th align="left">fits</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">refused</td>
+<td align="left">refuses</td>
+<td align="left">residuals, resid, fitted, fitted.values, deviance,
+sigma, case.names, variable.names, labels</td>
+<td align="left">dim</td>
+</tr>
+<tr class="even">
+<td align="left">refuse what reads residuals or a design on dim and
+ht</td>
+<td align="left">refuses</td>
+<td align="left">residuals, resid, fitted, fitted.values, df.residual,
+deviance, sigma, case.names, variable.names, labels</td>
+<td align="left">ht</td>
+</tr>
+<tr class="odd">
+<td align="left">refuse what reads residuals or a design on dim and
+ht</td>
+<td align="left">refuses</td>
+<td align="left">predict, hatvalues, cooks.distance, influence,
+lm.influence, influence.measures, dfbeta, dfbetas, rstandard, rstudent,
+add1, drop1, step, estfun, meat, sandwich, vcovHC, vcovCL, vcovHAC,
+vcovOPG, bread</td>
+<td align="left">dim, ht</td>
+</tr>
+<tr class="even">
+<td align="left">multi-outcome refused</td>
+<td align="left">refuses</td>
+<td align="left">predict, deviance, sigma, hatvalues, bread, estfun,
+meat, sandwich, vcovHC, vcovCL, vcovHAC, vcovOPG</td>
+<td align="left">lm_mv</td>
+</tr>
+<tr class="odd">
+<td align="left">per outcome, as lm() reports them</td>
+<td align="left">agrees</td>
+<td align="left">confint, summary</td>
+<td align="left">lm_mv</td>
+</tr>
+<tr class="even">
+<td align="left">N - K; consumers get upstream fixes</td>
+<td align="left">agrees</td>
+<td align="left">df.residual</td>
+<td align="left">lm_plain, lm_wt0, lm_cl, lm_fe, lm_mv, lm_lin,
+iv_plain, iv_cl, lh</td>
+</tr>
+<tr class="odd">
+<td align="left">refused; the tests use fit$df</td>
+<td align="left">refuses</td>
+<td align="left">df.residual</td>
+<td align="left">dim</td>
+</tr>
+<tr class="even">
+<td align="left">implement with lm’s meaning</td>
+<td align="left">agrees</td>
+<td align="left">deviance, sigma, hatvalues</td>
+<td align="left">lm_plain, lm_wt0, lm_cl, lm_fe, lm_lin, iv_plain,
+iv_cl, lh</td>
+</tr>
+<tr class="odd">
+<td align="left">no logLik() method on any class; performance registers
+one for iv_robust, so a refusal on lm_robust alone made AIC(fit) depend
+on load order</td>
+<td align="left">errors</td>
+<td align="left">logLik, AIC, BIC, extractAIC</td>
+<td align="left">lm_plain, lm_wt0, lm_cl, lm_fe, lm_mv, lm_lin,
+iv_plain, iv_cl, lh</td>
+</tr>
+<tr class="even">
+<td align="left">terms() full (lm_lin translated), formula() the
+call’s</td>
+<td align="left">agrees</td>
+<td align="left">formula</td>
+<td align="left">lm_fe, lm_lin</td>
+</tr>
+<tr class="odd">
+<td align="left">terms() full (lm_lin translated), formula() the
+call’s</td>
+<td align="left">agrees</td>
+<td align="left">terms, labels</td>
+<td align="left">lm_fe</td>
+</tr>
+<tr class="even">
+<td align="left">terms() full (lm_lin translated), formula() the
+call’s</td>
+<td align="left">returns</td>
+<td align="left">terms, labels</td>
+<td align="left">lm_lin</td>
+</tr>
+<tr class="odd">
+<td align="left">the regressors, as ivreg’s terms() default to</td>
+<td align="left">agrees</td>
+<td align="left">terms</td>
+<td align="left">iv_plain, iv_cl</td>
+</tr>
+<tr class="even">
+<td align="left">implement with lm’s meaning</td>
+<td align="left">agrees</td>
+<td align="left">case.names</td>
+<td align="left">lm_plain, lm_wt0, lm_cl, lm_fe, lm_lin, lh</td>
+</tr>
+<tr class="odd">
+<td align="left">implement with lm’s meaning; the reference has no
+case.names() of its own</td>
+<td align="left">agrees</td>
+<td align="left">case.names</td>
+<td align="left">lm_mv, iv_plain, iv_cl</td>
+</tr>
+<tr class="even">
+<td align="left">implement with lm’s meaning</td>
+<td align="left">agrees</td>
+<td align="left">labels</td>
+<td align="left">lm_plain, lm_wt0, lm_cl, iv_plain, iv_cl, lh</td>
+</tr>
+<tr class="odd">
+<td align="left">refuse case-deletion diagnostics</td>
+<td align="left">refuses</td>
+<td align="left">cooks.distance, influence, dfbeta, dfbetas, rstandard,
+rstudent</td>
+<td align="left">lm_plain, lm_wt0, lm_cl, lm_fe, lm_mv, lm_lin,
+iv_plain, iv_cl, lh</td>
+</tr>
+<tr class="even">
+<td align="left">reaches extractAIC(), which has no method on any
+class</td>
+<td align="left">errors</td>
+<td align="left">add1</td>
+<td align="left">lm_plain, lm_wt0, lm_cl, lm_mv, lh</td>
+</tr>
+<tr class="odd">
+<td align="left">reaches extractAIC(), which has no method on any
+class</td>
+<td align="left">errors</td>
+<td align="left">drop1, step</td>
+<td align="left">lm_plain, lm_wt0, lm_cl, lm_fe, lm_mv, lm_lin, lh</td>
+</tr>
+<tr class="even">
+<td align="left">covariates on the right-hand side are refused, as
+difference_in_means() refuses them</td>
+<td align="left">refuses</td>
+<td align="left">update</td>
+<td align="left">ht</td>
+</tr>
+<tr class="odd">
+<td align="left">summary() carries sigma, as summary.lm() does</td>
+<td align="left">agrees</td>
+<td align="left">summary</td>
+<td align="left">lm_plain, lm_wt0, lm_cl, lm_fe, lm_lin, iv_plain,
+iv_cl</td>
+</tr>
+<tr class="even">
+<td align="left">dim has no residual quantities; <code>$</code> cannot
+refuse, so NULL is the promise</td>
+<td align="left">agrees</td>
+<td align="left">summary</td>
+<td align="left">dim</td>
+</tr>
+<tr class="odd">
+<td align="left">not stored, as lm(model = FALSE); consumers fall back
+to model.frame()</td>
+<td align="left">agrees</td>
+<td align="left">$model</td>
+<td align="left">lm_plain, lm_wt0, lm_cl, lm_fe, lm_mv, lm_lin,
+iv_plain, iv_cl, dim, lh</td>
+</tr>
+</tbody>
+</table>
+</div>
+
+
+
+<!-- code folding -->
+
+
+<!-- dynamically load mathjax for compatibility with self-contained -->
+<script>
+  (function () {
+    var script = document.createElement("script");
+    script.type = "text/javascript";
+    script.src  = "https://mathjax.rstudio.com/latest/MathJax.js?config=TeX-AMS-MML_HTMLorMML";
+    document.getElementsByTagName("head")[0].appendChild(script);
+  })();
+</script>
+
+</body>
+</html>

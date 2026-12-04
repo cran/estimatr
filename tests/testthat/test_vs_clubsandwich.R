@@ -120,8 +120,8 @@ test_that("CR2 with absorbed fixed effects matches clubSandwich on the dummy exp
 
 # ---- instrumental variables ----
 
-test_that("iv_robust CR2 matches clubSandwich on AER::ivreg", {
-  skip_if_not_installed("AER")
+test_that("iv_robust CR2 matches clubSandwich on ivreg", {
+  skip_if_not_installed("ivreg")
   set.seed(42)
   n <- 300
   di <- data.frame(x = rnorm(n), inst = rnorm(n), cl = rep(1:15, each = 20))
@@ -129,7 +129,7 @@ test_that("iv_robust CR2 matches clubSandwich on AER::ivreg", {
   di$y <- di$en + rnorm(n)
 
   fit <- iv_robust(y ~ en + x | inst + x, data = di, clusters = cl, se_type = "CR2")
-  mi <- AER::ivreg(y ~ en + x | inst + x, data = di)
+  mi <- ivreg::ivreg(y ~ en + x | inst + x, data = di)
   target <- clubSandwich::vcovCR(mi, cluster = di$cl, type = "CR2")
 
   expect_equal(unname(fit$coefficients), unname(coef(mi)), tolerance = LIVE_TOL)
@@ -165,6 +165,30 @@ test_that("CR2 on the hostile design matches CR2 written from its definition", {
   }
 })
 
+# A cluster with more rows than 2p (p without weights) has its adjustment
+# computed in the span of its design columns rather than from the full
+# n_c-by-n_c matrix (#276, #318). The sizes put clusters on both sides of that
+# switch, and `z` is constant within cluster, so the columns spanning a cluster
+# are collinear.
+test_that("CR2 agrees with its definition on both sides of the low-rank switch", {
+  set.seed(343)
+  sizes <- c(1, 2, 3, 4, 5, 6, 7, 8, 9, 30, 200)
+  d_lr <- data.frame(cl = rep(seq_along(sizes), sizes))
+  n_lr <- nrow(d_lr)
+  d_lr$z <- rbinom(length(sizes), 1, 0.5)[d_lr$cl]
+  d_lr$x <- rnorm(n_lr)
+  d_lr$w <- rexp(n_lr)
+  d_lr$y <- d_lr$z + d_lr$x + rnorm(length(sizes))[d_lr$cl] + rnorm(n_lr)
+  X <- model.matrix(~ z + x, d_lr)
+  fit <- lm_robust(y ~ z + x, data = d_lr, clusters = cl, se_type = "CR2")
+  expect_equal(unname(fit$vcov), cr2_by_definition(X, d_lr$y, d_lr$cl),
+               tolerance = LIVE_TOL)
+  fit <- lm_robust(y ~ z + x, data = d_lr, clusters = cl, weights = w,
+                   se_type = "CR2")
+  expect_equal(unname(fit$vcov), cr2_by_definition(X, d_lr$y, d_lr$cl, d_lr$w),
+               tolerance = LIVE_TOL)
+})
+
 test_that("CR2 and its degrees of freedom match clubSandwich on the hostile design", {
   fits <- list(
     unweighted = list(m = lm(hard_formula, data = dh), w = NULL),
@@ -185,9 +209,9 @@ test_that("CR2 and its degrees of freedom match clubSandwich on the hostile desi
     }
   }
 
-  skip_if_not_installed("AER")
+  skip_if_not_installed("ivreg")
   iv_formula <- y ~ en + z + income + share | inst + z + income + share
-  mi <- AER::ivreg(iv_formula, data = dh)
+  mi <- ivreg::ivreg(iv_formula, data = dh)
   target <- clubSandwich::vcovCR(mi, cluster = dh$cl, type = "CR2")
   ct <- clubSandwich::coef_test(mi, vcov = target, test = "Satterthwaite")
   fit <- iv_robust(iv_formula, data = dh, clusters = cl, se_type = "CR2")
@@ -202,8 +226,8 @@ test_that("CR2 and its degrees of freedom match clubSandwich on the hostile desi
 # inverse_var = FALSE, the working model estimatr's weighted CR2 uses, so a
 # change to clubSandwich's default cannot move what this package is held to.
 
-test_that("weighted iv_robust CR2 matches clubSandwich on AER::ivreg", {
-  skip_if_not_installed("AER")
+test_that("weighted iv_robust CR2 matches clubSandwich on ivreg", {
+  skip_if_not_installed("ivreg")
   set.seed(42)
   n_iv <- 300
   di <- data.frame(x = rnorm(n_iv), inst = rnorm(n_iv), cl = rep(1:15, each = 20),
@@ -212,7 +236,7 @@ test_that("weighted iv_robust CR2 matches clubSandwich on AER::ivreg", {
   di$y <- di$en + rnorm(n_iv)
 
   fit <- iv_robust(y ~ en + x | inst + x, data = di, weights = w, clusters = cl, se_type = "CR2")
-  mi <- AER::ivreg(y ~ en + x | inst + x, data = di, weights = w)
+  mi <- ivreg::ivreg(y ~ en + x | inst + x, data = di, weights = w)
   target <- clubSandwich::vcovCR(mi, cluster = di$cl, type = "CR2", inverse_var = FALSE)
   expect_equal(unname(fit$vcov), unname(as.matrix(target)), tolerance = LIVE_TOL)
   ct <- clubSandwich::coef_test(mi, vcov = target, test = "Satterthwaite")
@@ -246,6 +270,7 @@ test_that("a multivariate lm_robust CR2 matches clubSandwich on the mlm fit", {
 })
 
 test_that("lh_robust CR2 matches clubSandwich's contrast, degrees of freedom included", {
+  skip_if_not_installed("car")
   # A combination of coefficients has its own Satterthwaite degrees of
   # freedom. lh_robust used to give it the smallest per-coefficient df, which
   # its comment called conservative and which is not a bound: on this data that
@@ -317,4 +342,88 @@ test_that("CR2 on a singleton cluster's own dummy matches clubSandwich, and is f
   expect_equal(unname(fit$vcov), unname(as.matrix(target)), tolerance = LIVE_TOL)
   ct <- clubSandwich::coef_test(m, vcov = target, test = "Satterthwaite")
   expect_equal(unname(fit$df), ct$df_Satt, tolerance = LIVE_TOL)
+})
+
+# ---- CR3 ----
+#
+# CR3 adjusts by the generalized inverse of each cluster's block of I - H where
+# CR2 takes its inverse square root. For OLS and WLS it is also the sum of
+# squared leave-one-cluster-out changes in the coefficients, which gives a
+# reference that does not share clubSandwich's arithmetic and that still exists
+# where clubSandwich's solve() fails.
+
+loco_sum <- function(formula, data, cluster, w = rep(1, nrow(data))) {
+  data$loco_w <- w
+  b <- coef(lm(formula, data, weights = loco_w))
+  dev <- lapply(unique(cluster), function(g) {
+    b_g <- coef(lm(formula, data[cluster != g, ], weights = loco_w))[names(b)]
+    replace(b - b_g, is.na(b_g), NA)
+  })
+  Reduce(`+`, lapply(dev, tcrossprod))
+}
+
+test_that("CR3 and its degrees of freedom match clubSandwich, weighted and not", {
+  for (cv in c("cl", "clu")) {
+    fit <- lm_robust(y ~ x + z, data = d, clusters = d[[cv]], se_type = "CR3")
+    m <- lm(y ~ x + z, data = d)
+    expect_equal(unname(fit$vcov),
+                 unname(as.matrix(clubSandwich::vcovCR(m, cluster = d[[cv]], type = "CR3"))),
+                 tolerance = LIVE_TOL, label = paste0("CR3 vcov, clusters = ", cv))
+    ct <- clubSandwich::coef_test(m, vcov = "CR3", cluster = d[[cv]], test = "Satterthwaite")
+    expect_equal(unname(fit$df), ct$df_Satt, tolerance = LIVE_TOL,
+                 label = paste0("CR3 df, clusters = ", cv))
+  }
+  fit <- lm_robust(y ~ x + z, data = d, clusters = cl, weights = w, se_type = "CR3")
+  m <- lm(y ~ x + z, data = d, weights = w)
+  expect_equal(unname(fit$vcov),
+               unname(as.matrix(clubSandwich::vcovCR(m, cluster = d$cl, type = "CR3", inverse_var = FALSE))),
+               tolerance = LIVE_TOL)
+  ct <- clubSandwich::coef_test(m, vcov = "CR3", cluster = d$cl, test = "Satterthwaite", inverse_var = FALSE)
+  expect_equal(unname(fit$df), ct$df_Satt, tolerance = LIVE_TOL)
+})
+
+test_that("CR3 is the leave-one-cluster-out sum, under weights and absorbed fixed effects", {
+  expect_equal(
+    unname(lm_robust(y ~ x + z, data = d, clusters = clu, se_type = "CR3")$vcov),
+    unname(loco_sum(y ~ x + z, d, d$clu)), tolerance = LIVE_TOL
+  )
+  expect_equal(
+    unname(lm_robust(y ~ x + z, data = d, clusters = cl, weights = w, se_type = "CR3")$vcov),
+    unname(loco_sum(y ~ x + z, d, d$cl, d$w)), tolerance = LIVE_TOL
+  )
+  d$fe <- factor(rep(1:4, length.out = nrow(d)))
+  expect_equal(
+    unname(lm_robust(y ~ x + z, data = d, clusters = clu, fixed_effects = ~fe, se_type = "CR3")$vcov),
+    unname(loco_sum(y ~ x + z + fe, d, d$clu)[2:3, 2:3]), tolerance = LIVE_TOL
+  )
+})
+
+# A one-row cluster carrying its own dummy leaves I - H singular in that block:
+# clubSandwich stops with "system is computationally singular", while dropping
+# the cluster still identifies the slope, and the generalized inverse agrees.
+test_that("CR3 on a cluster that identifies its own dummy is the leave-one-cluster-out sum", {
+  set.seed(343)
+  ds <- data.frame(cl = rep(1:12, c(1, rep(5, 11))), x1 = rnorm(56))
+  ds$y <- ds$x1 + rnorm(12)[ds$cl] + rnorm(56)
+  fit <- lm_robust(y ~ x1 + factor(cl), data = ds, clusters = cl, se_type = "CR3")
+  expect_equal(fit$vcov["x1", "x1"],
+               loco_sum(y ~ x1 + factor(cl), ds, ds$cl)[2, 2],
+               tolerance = LIVE_TOL)
+})
+
+test_that("iv_robust and lh_robust CR3 match clubSandwich", {
+  skip_if_not_installed("ivreg")
+  set.seed(343)
+  di <- data.frame(cl = rep(1:15, each = 8), x1 = rnorm(120), zz = rbinom(120, 1, 0.5))
+  di$d <- rbinom(120, 1, plogis(di$zz + di$x1))
+  di$y <- di$d + di$x1 + rnorm(15)[di$cl] + rnorm(120)
+  fit <- iv_robust(y ~ d + x1 | zz + x1, data = di, clusters = cl, se_type = "CR3")
+  target <- clubSandwich::vcovCR(ivreg::ivreg(y ~ d + x1 | zz + x1, data = di), cluster = di$cl, type = "CR3")
+  expect_equal(unname(fit$vcov), unname(as.matrix(target)), tolerance = LIVE_TOL)
+
+  lh <- lh_robust(y ~ x + z, data = d, clusters = cl, se_type = "CR3", linear_hypothesis = "x + z = 0")
+  lc <- clubSandwich::linear_contrast(lm(y ~ x + z, data = d), vcov = "CR3", cluster = d$cl,
+                                      contrasts = matrix(c(0, 1, 1), nrow = 1), test = "Satterthwaite")
+  expect_equal(lh$lh$std.error, lc$SE, tolerance = LIVE_TOL)
+  expect_equal(lh$lh$df, lc$df, tolerance = LIVE_TOL)
 })

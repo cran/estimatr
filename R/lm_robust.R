@@ -22,12 +22,12 @@
 #'   full design splits into the demeaned-X leverage plus a term that is cheap
 #'   to compute, so no dummy hat matrix is built.
 #'
-#'   `"CR2"` is the exception: its adjustment is built from cluster-level
+#'   `"CR2"` and `"CR3"` are the exception: their adjustments are built from cluster-level
 #'   blocks of the hat matrix rather than from the diagonal, and blocks do not
-#'   split that way, so it expands the dummies and pays for the expansion.
+#'   split that way, so they expand the dummies and pay for the expansion.
 #'   That is why `fixed_effects` with `clusters` defaults to `"CR0"`. Asking
 #'   for `se_type = "CR2"` still works and still gives the 1.0.6 number.
-#'   Refused is the three together: `"CR2"` with both `weights` and
+#'   Refused is the three together: `"CR2"` or `"CR3"` with both `weights` and
 #'   `fixed_effects`, as in estimatr 1.0.6.
 #'
 #'   The projection identity, the several-factor case, the exact-rank
@@ -38,22 +38,68 @@
 #'   \itemize{
 #'     \item No clusters, no FE: `"HC2"` (default), `"HC0"`, `"HC1"`,
 #'       `"HC3"`, `"classical"`, `"stata"`, `"none"`.
-#'     \item Clusters, no FE: `"CR2"` (default), `"CR0"`, `"stata"`, `"none"`.
+#'     \item Clusters, no FE: `"CR2"` (default), `"CR0"`, `"CR3"`, `"stata"`,
+#'       `"stata_nested"`, `"none"`.
 #'     \item No clusters, with FE (any number of factors): `"HC2"` (default),
 #'       `"HC0"`, `"HC1"`, `"HC3"`, `"classical"`, `"stata"`, `"none"`. The
 #'       same menu as with no FE at all.
-#'     \item Clusters, with FE: `"CR0"` (default), `"CR2"`, `"stata"`,
-#'       `"none"`. `"CR2"` expands the fixed effects into dummies, so it is not
-#'       the default here; it is refused with `weights`.
+#'     \item Clusters, with FE: `"CR0"` (default), `"CR2"`, `"CR3"`, `"stata"`,
+#'       `"stata_nested"`, `"none"`. `"CR2"` and `"CR3"` expand the fixed
+#'       effects into dummies, so neither is the default here; both are refused
+#'       with `weights`.
 #'   }
+#'   `"CR3"` is the Bell and McCaffrey (2002) jackknife-type estimator: the
+#'   adjustment is the inverse of each cluster's block of I - H rather than its
+#'   inverse square root, and for OLS and WLS it equals the sum of squared
+#'   leave-one-cluster-out changes in the coefficients, with no (S-1)/S
+#'   factor. Its degrees of freedom are Satterthwaite, as for `"CR2"`, and it
+#'   matches `clubSandwich::vcovCR(type = "CR3")`.
+#'
 #'   `"stata"` means two different things. With no clusters it is exactly
 #'   `"HC1"`, and the fitted object reports `se_type = "HC1"`. With clusters it
 #'   is **not** an alias for `"CR0"`: it is CR0 scaled by Stata's finite-sample
 #'   factor, `(J / (J - 1)) * ((N - 1) / (N - K))` on the variance, and the
 #'   object reports `se_type = "stata"` to keep the distinction visible.
+#'
+#'   Stata itself counts K two ways when a fixed effect is nested in the
+#'   cluster variable, as unit effects clustered by unit are. `"stata"` counts
+#'   every absorbed level, as `regress` with dummies and `areg` do.
+#'   `"stata_nested"` leaves out each factor in `fixed_effects` whose every
+#'   level sits inside one cluster, as `xtreg, fe`, `reghdfe`, and fixest's
+#'   default `fixef.K = "nested"` do, and so gives the smaller standard error.
+#'   The two agree when no factor is nested, and without clusters both are
+#'   `"HC1"`. Dummies written into the formula are counted in full by either.
 #' @param ci (optional) Logical. Whether to compute p-values and confidence intervals.
 #' @param alpha (optional) The significance level, 0.05 by default.
 #' @param return_vcov (optional) Logical. Whether to return the vcov matrix.
+#' @param df_type (optional) The degrees of freedom for the t tests and
+#'   confidence intervals. `NULL`, the default, gives each `se_type` its own:
+#'   N - K for `"HC0"` through `"HC3"` and `"classical"`, Satterthwaite for
+#'   `"CR2"` and `"CR3"`, and J - 1 for `"CR0"`, `"stata"`, and
+#'   `"stata_nested"`. `"satterthwaite"` with `se_type = "HC2"` gives each
+#'   coefficient, and each hypothesis in [lh_robust()], the Bell and McCaffrey
+#'   (2002) degrees of freedom that Imbens and Kolesar (2016) recommend with
+#'   HC2, computed under a working model of independent errors with variance
+#'   proportional to 1 / `weights`. They are clubSandwich's CR2 Satterthwaite
+#'   degrees of freedom with every observation its own cluster and
+#'   `inverse_var = TRUE`. They depend on which observations carry a
+#'   coefficient's variance, so a contrast in an interacted model and the same
+#'   contrast fit on the subset get the same degrees of freedom. The estimates
+#'   and standard errors are unchanged. Not available with both `weights` and
+#'   `fixed_effects`. `"welch"` with `se_type = "HC2"` gives the
+#'   Welch-Satterthwaite degrees of freedom on a two-group design, an
+#'   intercept and one regressor taking two values, as in `y ~ z` with a
+#'   binary `z`; weighted or not, `lm_robust(y ~ z, se_type = "HC2",
+#'   df_type = "welch")` is then [difference_in_means()] in every number.
+#'   `"satterthwaite"` and `"welch"` are one approximation under two working
+#'   models, and on `y ~ z` they differ: `"satterthwaite"` takes the errors
+#'   to share one variance and gives (1/n1 + 1/n0)^2 divided by
+#'   (1/n1)^2/(n1 - 1) + (1/n0)^2/(n0 - 1), which depends only on the group
+#'   sizes, while `"welch"` takes each group's own variance, as `t.test()`
+#'   does. On 20 against 40 observations with standard deviations 1 and 3 the
+#'   residual degrees of freedom are 58, `"satterthwaite"` gives 38.1, and
+#'   `"welch"` gives 50.3. Neither moves the estimate or the standard error.
+#'   `"residual"` is accepted where it is the default.
 #' @param try_cholesky (optional) Logical. Whether to solve by Cholesky
 #'   decomposition of `X'X` rather than by the default pivoted QR. `FALSE` by
 #'   default, and worth turning on in most applied settings: about 1.4 times
@@ -151,7 +197,8 @@ lm_robust <- function(formula,
                       ci = TRUE,
                       alpha = .05,
                       return_vcov = TRUE,
-                      try_cholesky = FALSE) {
+                      try_cholesky = FALSE,
+                      df_type = NULL) {
   datargs <- rlang::enquos(
     formula = formula,
     weights = weights,
@@ -164,6 +211,7 @@ lm_robust <- function(formula,
 
   has_fe  <- !is.null(model_data[["fixed_effects"]])
   fe_rank <- 0L
+  fe_rank_k <- NULL
   fe_lev <- NULL
   yoriginal <- NULL
 
@@ -183,6 +231,10 @@ lm_robust <- function(formula,
                            leverage = needs_fe_leverage(se_type, !is.null(model_data[["cluster"]])))
     fe_rank <- fe_proj[["rank"]]
     fe_lev <- fe_proj[["leverage"]]
+    if (identical(se_type, "stata_nested") && !is.null(model_data[["cluster"]])) {
+      fe_rank_k <- fe_rank_unnested(model_data[["fe_codes"]], model_data[["cluster"]],
+                                    model_data[["weights"]], fe_rank)
+    }
 
     if (ncol(model_data$design_matrix) == 0L) {
       # A zero-weight row is not an observation here either; lm_robust_fit()
@@ -231,6 +283,7 @@ lm_robust <- function(formula,
         terms         = model_data$terms,
         xlevels       = model_data$xlevels,
         felevels      = model_data$fe_level_names,
+        fixed_effects_formula = model_data$fe_formula,
         tss           = tss_full,
         weights       = model_data$weights,
         outcome       = deparse(formula[[2]], nlines = 5)
@@ -242,6 +295,7 @@ lm_robust <- function(formula,
         return_list[["fitted.values"]], return_list[["coefficients"]], model_data
       )
       return_list[["call"]] <- match.call()
+      return_list[["na.action"]] <- model_data[["na.action"]]
       # Without this the fit came back as a bare list, so print(), tidy(),
       # summary() and every other method dispatched on nothing.
       class(return_list) <- "lm_robust"
@@ -264,11 +318,13 @@ lm_robust <- function(formula,
       iv_stage = list(0),
       fe_rank = fe_rank,
       fe_leverage = fe_lev,
-      femat = if (has_fe && needs_fe_dummies(se_type))
+      femat = if (has_fe && needs_fe_dummies(se_type, df_type, !is.null(model_data[["cluster"]])))
         fe_dummy_matrix(model_data)
         else NULL,
       # NULL here; the argument exists only in lm_robust_hypotheses() below.
-      linear_hypothesis = get0("linear_hypothesis", envir = environment(), inherits = FALSE)
+      linear_hypothesis = get0("linear_hypothesis", envir = environment(), inherits = FALSE),
+      fe_rank_k = if (is.null(fe_rank_k)) fe_rank else fe_rank_k,
+      df_type = df_type
     )
 
   return_list <- lm_return(
@@ -278,42 +334,11 @@ lm_robust <- function(formula,
   )
 
   if (has_fe) {
-    # Rename projected (demeaned) R2 stats
-    for (nm in c("r.squared", "adj.r.squared", "tss", "fstatistic")) {
-      if (!is.null(return_list[[nm]])) {
-        return_list[[paste0("proj_", nm)]] <- return_list[[nm]]
-        return_list[[nm]] <- NULL
-      }
-    }
-
-    # Reconstruct full fitted values: by FWL, projected residuals = full residuals
-    residuals_proj <- drop(return_list[["residuals"]])
-    fitted_full <- drop(yoriginal) - residuals_proj
-    # yoriginal comes from the stripped model data, so the names go back on
-    # here, exactly as lm_return() does it for a fit without fixed effects.
-    fitted_full <- attach_obs_names(fitted_full, model_data)
-    return_list[["fitted.values"]] <- fitted_full
-
-    # Absorbed group effects, so predict() can put them back.
-    return_list[["fixed_effects"]] <- absorbed_group_effects(
-      return_list[["fitted.values"]], return_list[["coefficients"]], model_data
-    )
-
-    # Full model R2 using original Y, weighted where the fit is and one value
-    # per outcome column, as the same model with explicit dummies reports.
-    # The fit's own count, which leaves out zero-weight rows.
-    n_obs <- return_list[["nobs"]]
-    ss <- fe_r2(yoriginal, residuals_proj, model_data[["weights"]])
-    tss_full <- ss[["tss"]]
-    rss_full <- ss[["rss"]]
-    r2_full  <- 1 - rss_full / tss_full
-    return_list[["r.squared"]]     <- r2_full
-    return_list[["adj.r.squared"]] <- 1 - (1 - r2_full) * (n_obs - 1L) / return_list[["df.residual"]]
-    return_list[["tss"]]           <- tss_full
-    return_list[["felevels"]]      <- model_data[["fe_level_names"]]
+    return_list <- fe_full_scale(return_list, yoriginal, model_data)
   }
 
   return_list[["call"]] <- match.call()
+  return_list[["na.action"]] <- model_data[["na.action"]]
 
   return(return_list)
 }

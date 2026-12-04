@@ -25,20 +25,20 @@ iv_data <- function() {
 
 d <- iv_data()
 
-# Measured gaps against AER below are at most 4e-14.
+# Measured gaps against ivreg below are at most 4e-14.
 IV_TOL <- 1e-10
 
-test_that("2SLS matches AER::ivreg, with an exogenous covariate and with weights", {
-  # Classical, where AER's own vcov() is the same estimator. The robust
+test_that("2SLS matches ivreg, with an exogenous covariate and with weights", {
+  # Classical, where ivreg's own vcov() is the same estimator. The robust
   # variances are compared through sandwich in test_vs_sandwich.R.
-  skip_if_not_installed("AER")
+  skip_if_not_installed("ivreg")
   fit <- iv_robust(y ~ en + w | inst + w, data = d, se_type = "classical")
-  ref <- AER::ivreg(y ~ en + w | inst + w, data = d)
+  ref <- ivreg::ivreg(y ~ en + w | inst + w, data = d)
   expect_equal(unname(fit$coefficients), unname(coef(ref)), tolerance = IV_TOL)
   expect_equal(unname(fit$vcov), unname(vcov(ref)), tolerance = IV_TOL)
 
   fit <- iv_robust(y ~ en + w | inst + w, data = d, se_type = "classical", weights = wt)
-  ref <- AER::ivreg(y ~ en + w | inst + w, data = d, weights = wt)
+  ref <- ivreg::ivreg(y ~ en + w | inst + w, data = d, weights = wt)
   expect_equal(unname(fit$coefficients), unname(coef(ref)), tolerance = IV_TOL)
   expect_equal(unname(fit$vcov), unname(vcov(ref)), tolerance = IV_TOL)
 })
@@ -58,11 +58,11 @@ test_that("#345: iv_robust returns structural residuals", {
 
 # ---- diagnostics ----
 
-test_that("classical diagnostics match AER: weak instruments, Wu-Hausman, Sargan", {
-  skip_if_not_installed("AER")
+test_that("classical diagnostics match ivreg: weak instruments, Wu-Hausman, Sargan", {
+  skip_if_not_installed("ivreg")
   fit <- iv_robust(y ~ en + w | inst + inst2 + w, data = d, se_type = "classical",
                    diagnostics = TRUE)
-  ref <- summary(AER::ivreg(y ~ en + w | inst + inst2 + w, data = d),
+  ref <- summary(ivreg::ivreg(y ~ en + w | inst + inst2 + w, data = d),
                  diagnostics = TRUE)$diagnostics
 
   weak <- fit$diagnostic_first_stage_fstatistic
@@ -83,18 +83,15 @@ test_that("classical diagnostics match AER: weak instruments, Wu-Hausman, Sargan
   expect_equal(overid[["p.value"]], ref["Sargan", "p-value"], tolerance = IV_TOL)
 })
 
-test_that("robust weak-instrument and Wu-Hausman tests match AER given sandwich's variance", {
-  # AER computes both as Wald tests when handed a variance function, which
+test_that("robust weak-instrument and Wu-Hausman tests match ivreg given sandwich's variance", {
+  # ivreg computes both as Wald tests when handed a variance function, which
   # makes it a reference for the robust versions too. It computes no robust
   # over-identification test; Wooldridge's score test is held to Stata's
   # `estat overid` in test_vs_stata.R.
-  #
-  # This file runs before test_vs_sandwich.R loads the ivreg package, whose
-  # summary method then shadows AER's and cannot read an AER fit's hat values.
-  skip_if_not_installed("AER")
+  skip_if_not_installed("ivreg")
   skip_if_not_installed("sandwich")
   fml <- y ~ en + w | inst + inst2 + w
-  ref_fit <- AER::ivreg(fml, data = d)
+  ref_fit <- ivreg::ivreg(fml, data = d)
   for (ty in c("HC0", "HC1", "HC2", "HC3")) {
     fit <- iv_robust(fml, data = d, se_type = ty, diagnostics = TRUE)
     ref <- summary(ref_fit, vcov. = function(obj) sandwich::vcovHC(obj, type = ty),
@@ -353,7 +350,181 @@ test_that("a `.` on either side of the IV formula expands against the data", {
 
   # Second channel: the expansion is a formula question rather than an estimatr
   # one, so it is pinned against the package that owns the convention.
-  skip_if_not_installed("AER")
-  a <- AER::ivreg(y ~ en + x + w | inst + inst2 + x + w, data = d)
+  skip_if_not_installed("ivreg")
+  a <- ivreg::ivreg(y ~ en + x + w | inst + inst2 + x + w, data = d)
   expect_equal(cases$both$coefficients[kept], coef(a)[kept])
+})
+
+test_that("#305: the first-stage F skips an excluded instrument the weights made collinear", {
+  # The zero weights on group A leave the B and C dummies summing to the
+  # intercept, so the weighted first stage drops C and returns it as NA. The
+  # coefficients were NA-padded while the variance matrix was not, so the
+  # tested positions pointed at the wrong rows and the F came back NA.
+  set.seed(343)
+  n <- 300
+  b <- data.frame(
+    group = factor(rep(c("A", "B", "C"), n / 3)),
+    weights = rep(c(0, 1, 2), n / 3),
+    z = rnorm(n)
+  )
+  b$x <- 2 * b$z + rnorm(n)
+  b$y <- 3 * b$x + rnorm(n)
+
+  fit <- suppressMessages(suppressWarnings(
+    iv_robust(y ~ x | z + group, data = b, weights = weights, se_type = "classical",
+              diagnostics = TRUE)
+  ))
+  fs <- fit$diagnostic_first_stage_fstatistic
+
+  pos <- b[b$weights > 0, ]
+  reference <- anova(
+    lm(x ~ 1, data = pos, weights = weights),
+    lm(x ~ z + group, data = pos, weights = weights)
+  )
+  expect_false(is.na(fs[["value"]]))
+  expect_equal(fs[["nomdf"]], 2)
+  expect_equal(fs[["value"]], reference$F[2], tolerance = 1e-8)
+})
+
+test_that("#305: a regressor the weights made collinear stays exogenous", {
+  # The same zero weights, now with group among the regressors. The first
+  # stage reproduces the C dummy on every row with positive weight and misses
+  # it on group A, so measured unweighted C was called endogenous: it got a
+  # first-stage F of its own and the overidentification test ran on -1
+  # degrees of freedom. Every diagnostic should be the one the fit gives with
+  # the zero-weight rows dropped.
+  set.seed(343)
+  n <- 300
+  b <- data.frame(
+    group = factor(rep(c("A", "B", "C"), n / 3)),
+    weights = rep(c(0, 1, 2), n / 3),
+    z = rnorm(n),
+    z2 = rnorm(n)
+  )
+  b$x <- 2 * b$z + b$z2 + rnorm(n)
+  b$y <- 3 * b$x + rnorm(n)
+  pos <- b[b$weights > 0, ]
+
+  diagnostics_of <- function(formula, data, se_type) {
+    fit <- suppressMessages(suppressWarnings(
+      iv_robust(formula, data = data, weights = weights, se_type = se_type,
+                diagnostics = TRUE)
+    ))
+    unlist(fit[grep("^diagnostic", names(fit))])
+  }
+
+  for (se_type in c("classical", "HC2")) {
+    for (formula in list(y ~ group + x | z + group, y ~ group + x | z + z2 + group)) {
+      full <- diagnostics_of(formula, b, se_type)
+      expect_equal(full, diagnostics_of(formula, pos, se_type), tolerance = 1e-8)
+      expect_false(any(grepl("groupC", names(full))))
+    }
+  }
+})
+
+test_that("model.frame() on iv_robust keeps the fit's rows when a cluster is missing", {
+  d <- mtcars
+  d$cl <- rep(1:8, 4)
+  d$cl[2] <- NA
+  expect_warning(m <- iv_robust(mpg ~ wt + hp | am + hp, data = d, clusters = cl), "cluster")
+  mf <- estimatr:::model.frame.iv_robust(m)
+  expect_equal(nrow(mf), nobs(m))
+  expect_false("Mazda RX4 Wag" %in% rownames(mf))
+})
+
+test_that("#335: each first-stage fit is the lm_robust fit of its endogenous regressor", {
+  di <- d
+  di$en2 <- di$inst2 - 0.3 * di$inst + rnorm(nrow(di))
+  di$cl <- rep(1:20, each = 10)
+  di$g <- rep(1:8, 25)
+  cases <- list(
+    list(),
+    list(se_type = "classical"),
+    list(clusters = quote(cl), se_type = "stata"),
+    list(weights = quote(wt), clusters = quote(cl)),
+    list(fixed_effects = quote(~ g), se_type = "HC2"),
+    list(fixed_effects = quote(~ g), clusters = quote(cl), se_type = "CR2"),
+    list(se_type = "HC2", df_type = "satterthwaite")
+  )
+  fields <- c("coefficients", "std.error", "df", "p.value", "conf.low", "conf.high",
+              "vcov", "r.squared", "adj.r.squared", "fstatistic", "proj_r.squared",
+              "nobs", "df.residual", "fitted.values", "residuals", "fixed_effects")
+  for (a in cases) {
+    fit <- do.call(iv_robust, c(list(y ~ en + en2 + w | inst + inst2 + w, data = quote(di), first_stage = TRUE), a))
+    expect_identical(names(fit$first_stage), c("en", "en2"))
+    for (endog in c("en", "en2")) {
+      ref <- do.call(lm_robust, c(list(reformulate(c("inst", "inst2", "w"), endog), data = quote(di)), a))
+      expect_s3_class(fit$first_stage[[endog]], "lm_robust")
+      expect_equal(fit$first_stage[[endog]][fields], ref[fields], tolerance = 1e-12)
+      expect_equal(tidy(eval(fit$first_stage[[endog]]$call)), tidy(ref))
+    }
+  }
+})
+
+test_that("#335: a factor's dummy columns each get a first-stage fit and no call", {
+  fit <- iv_robust(mpg ~ factor(gear) + am | carb + wt + am, data = mtcars, first_stage = TRUE)
+  expect_identical(names(fit$first_stage), c("factor(gear)4", "factor(gear)5"))
+  expect_null(fit$first_stage[["factor(gear)4"]]$call)
+  ref <- lm_robust(as.numeric(gear == 4) ~ carb + wt + am, data = mtcars)
+  expect_equal(fit$first_stage[["factor(gear)4"]]$std.error, ref$std.error)
+})
+
+test_that("#335: the first stage is returned only when asked for", {
+  fit <- iv_robust(mpg ~ hp | wt, data = mtcars)
+  expect_false("first_stage" %in% names(fit))
+  fit_fs <- iv_robust(mpg ~ hp | wt, data = mtcars, first_stage = TRUE)
+  expect_s3_class(fit_fs$first_stage$hp, "lm_robust")
+  expect_null(fit_fs$first_stage$hp$call$first_stage)
+  expect_equal(tidy(fit_fs), tidy(fit))
+})
+
+test_that("#376: a three-part formula is ivreg's two-part one, endogenous regressors first", {
+  d <- iv_data()
+  args <- list(
+    list(),
+    list(clusters = quote(round(x))),
+    list(weights = quote(wt)),
+    list(fixed_effects = ~ round(w)),
+    list(diagnostics = TRUE, se_type = "classical")
+  )
+  for (a in args) {
+    three <- do.call(iv_robust, c(list(y ~ x + w | en | inst + inst2, data = quote(d), first_stage = TRUE), a))
+    two <- do.call(iv_robust, c(list(y ~ en + x + w | inst + inst2 + x + w, data = quote(d), first_stage = TRUE), a))
+    lab <- paste(names(a), collapse = ", ")
+    expect_equal(tidy(three), tidy(two), label = lab)
+    expect_equal(three$first_stage, two$first_stage, label = lab)
+    expect_equal(three$diagnostic_overid_test, two$diagnostic_overid_test, label = lab)
+  }
+
+  # The stored formula is the two-part one, as ivreg stores it, so every
+  # method that rebuilds the design reads one form; the call keeps the user's.
+  fit <- iv_robust(y ~ x + w | en | inst + inst2, data = d, first_stage = TRUE)
+  expect_identical(deparse1(formula(fit)), "y ~ en + x + w | inst + inst2 + x + w")
+  expect_identical(deparse1(fit$call$formula), "y ~ x + w | en | inst + inst2")
+  expect_identical(deparse1(fit$first_stage$en$call$formula), "en ~ inst + inst2 + x + w")
+  two <- iv_robust(y ~ en + x + w | inst + inst2 + x + w, data = d)
+  expect_equal(coef(update(fit, . ~ . - w | . - w)),
+               coef(iv_robust(y ~ en + x | inst + inst2 + x, data = d)))
+  expect_equal(coef(update(fit, . ~ . - w)), coef(update(two, . ~ . - w)))
+  expect_equal(model.frame(fit), model.frame(two))
+
+  # With no exogenous regressors the first part is the intercept alone.
+  expect_equal(coef(iv_robust(y ~ 1 | en | inst, data = d)),
+               coef(iv_robust(y ~ en | inst, data = d)))
+
+  expect_error(iv_robust(y ~ x | en | inst | inst2, data = d), "at most three parts")
+
+  # Second channel: the same formula in ivreg, compared with the names on, so
+  # the order of the coefficients is pinned along with their values.
+  skip_if_not_installed("ivreg")
+  ref <- ivreg::ivreg(y ~ x + w | en | inst + inst2, data = d)
+  # ivreg's stored formula keeps the parentheses `en + (x + w)`; the terms of
+  # each part, in order, are the same.
+  part_labels <- function(f, i) attr(terms(Formula::as.Formula(f), rhs = i), "term.labels")
+  for (i in 1:2) {
+    expect_identical(part_labels(formula(fit), i), part_labels(formula(ref), i))
+  }
+  expect_equal(fit$coefficients, coef(ref), tolerance = IV_TOL)
+  expect_equal(predict(fit, newdata = d[1:5, ]), predict(ref, newdata = d[1:5, ]),
+               tolerance = IV_TOL)
 })

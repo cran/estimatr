@@ -4,22 +4,33 @@
 #' returns heteroskedasticity-robust or cluster-robust standard errors, with
 #' optional weak-instrument, Wu-Hausman, and overidentification diagnostics.
 #'
-#' @param formula (required) An object of class formula with regressors and instruments,
-#'   e.g. `y ~ x1 + x2 | z1 + z2`.
+#' @param formula (required) An object of class formula with regressors and
+#'   instruments, in either of two forms. The two-part `y ~ x1 + d | x1 + z1 +
+#'   z2` lists the regressors left of the bar and every instrument right of it,
+#'   so an exogenous regressor appears on both sides. The three-part `y ~ x1 |
+#'   d | z1 + z2`, the syntax of `ivreg::ivreg()`, lists the exogenous
+#'   regressors, the endogenous regressors, and the excluded instruments once
+#'   each, and fits the same model; as in `ivreg::ivreg()`,
+#'   `formula(fit)` returns its two-part form with the endogenous regressors
+#'   first, `y ~ d + x1 | z1 + z2 + x1`, and the coefficients follow that
+#'   order.
 #' @param data (optional) A `data.frame`
 #' @param weights (optional) The bare (unquoted) name of the weights variable
 #' @param subset (optional) A bare (unquoted) expression specifying a subset
 #' @param clusters (optional) A bare (unquoted) name of the cluster variable
 #' @param fixed_effects (optional) A one-sided formula of fixed effects to absorb,
 #'   such as `~ blockID`. Uses FWL demeaning (see [lm_robust()] for details and
-#'   SE type restrictions). Diagnostics are not available with `fixed_effects`.
+#'   SE type restrictions). The diagnostics are those of the same model with
+#'   the fixed effects as dummies among both the regressors and the instruments.
 #' @param se_type (optional) The standard error type. `"HC2"` and `"HC3"` work with
 #'   `fixed_effects` at any number of factors: the second stage runs on fitted
 #'   regressors, but those are demeaned by the same fixed effects, so the
 #'   leverage decomposition [lm_robust()] describes applies unchanged. `"CR2"`
-#'   with `fixed_effects` expands the dummies, as in estimatr 1.0.6.
+#'   and `"CR3"` with `fixed_effects` expand the dummies, as CR2 did in
+#'   estimatr 1.0.6.
 #'   Defaults: `"HC2"` (no clusters, with or without FE), `"CR2"` (clusters, no
-#'   FE), `"CR0"` (clusters, with FE).
+#'   FE), `"CR0"` (clusters, with FE). `"stata"` and `"stata_nested"` count
+#'   K as [lm_robust()] describes.
 #' @param ci (optional) Logical. Whether to compute p-values and confidence intervals.
 #' @param alpha (optional) The significance level, 0.05 by default.
 #' @param diagnostics (optional) Logical. Whether to compute IV diagnostic
@@ -43,7 +54,13 @@
 #'   the test suite's Stata fixture that Stata answers, except the robust score
 #'   test after aweights under `forceweights`, where Stata computes the
 #'   frequency-weight statistic instead.
+#' @param first_stage (optional) Logical. Whether to return the first-stage
+#'   regressions in `first_stage`, one [lm_robust()] fit per endogenous
+#'   regressor (see Value). `FALSE` by default, as `diagnostics` is: the fits
+#'   are not needed for the estimates, and on 100,000 rows they add about two
+#'   thirds to the running time and double the size of the object.
 #' @param return_vcov (optional) Logical. Whether to return the vcov matrix.
+#' @param df_type (optional) The degrees of freedom (see [lm_robust()])
 #' @param try_cholesky (optional) Logical. Whether to solve by Cholesky
 #'   decomposition of `X'X` rather than by the default pivoted QR. `FALSE` by
 #'   default, and worth turning on in most applied settings: about 1.4 times
@@ -83,9 +100,42 @@
 #'
 #'   `residuals` are the structural residuals, `y - X beta`, rather than the
 #'   second-stage ones. `ei.iv`, `terms_regressors`, and `formula` record the
-#'   two-stage structure. With `diagnostics = TRUE` the object also holds
+#'   two-stage structure. With `first_stage = TRUE`, `first_stage` is a list
+#'   of [lm_robust()] fits, one per endogenous regressor and named by it, each the regression of that
+#'   regressor on every instrument with the fit's `se_type`, clusters, weights,
+#'   fixed effects, and `df_type`, so `tidy()`, `summary()`, and table packages
+#'   take them as they are (see the examples). Each equals the [lm_robust()]
+#'   call recorded in its `call`, which is `NULL` for the dummy column of an
+#'   endogenous factor. With `diagnostics = TRUE` the object also holds
 #'   `diagnostic_first_stage_fstatistic`, `diagnostic_endogeneity_test`, and
 #'   `diagnostic_overid_test`.
+#'
+#' @section Weak instruments:
+#' The confidence intervals in `conf.low` and `conf.high` are Wald intervals,
+#' and they rely on a strong first stage. When the instruments barely move the
+#' endogenous regressor, they can cover the true coefficient far less often
+#' than `1 - alpha`; a small first-stage F from `diagnostics = TRUE` is the
+#' usual warning sign.
+#'
+#' The Anderson-Rubin (1949) test keeps its size however weak the instruments
+#' are, and [lm_robust()] computes it directly. To test that the coefficient
+#' on the endogenous regressor `x` equals `b`, regress `y - b * x` on the
+#' excluded instruments and the exogenous regressors, with the `se_type`,
+#' `clusters`, `weights`, and `fixed_effects` of the IV fit, and test that the
+#' coefficients on the excluded instruments are zero. With one instrument that
+#' test is the instrument's own row of the fit; with several it is the
+#' `joint_hypothesis` of
+#' `lh_robust(..., linear_hypothesis = c("z1 = 0", "z2 = 0"))`. At
+#' `b = 0` the regression is the reduced form, which in an experiment that
+#' randomizes the instrument is the intent-to-treat regression.
+#'
+#' The Anderson-Rubin confidence set is every `b` that the test does not
+#' reject, found over a grid (see the examples). Under a weak first stage it
+#' need not be an interval: it can be the union of two rays or the whole real
+#' line, which says that the data rule out no value of the coefficient. A set
+#' that reaches either end of the grid should be checked on a wider one. With
+#' several endogenous regressors, the same regression with `y` minus each
+#' regressor times its hypothesized value tests all of them jointly.
 #'
 #' @importFrom stats na.omit
 #' @examples
@@ -99,12 +149,30 @@
 #' fit <- iv_robust(y ~ x | z, data = dat)
 #' tidy(fit)
 #'
+#' # Exogenous regressors, endogenous regressors, and instruments, each once
+#' dat$w <- rnorm(n)
+#' iv_robust(y ~ w | x | z, data = dat)
+#'
 #' # The same variance menu as lm_robust()
 #' iv_robust(y ~ x | z, data = dat, se_type = "classical")
 #' iv_robust(y ~ x | z, data = dat, clusters = cl)
 #'
+#' # The first stage, one lm_robust fit per endogenous regressor
+#' fit_fs <- iv_robust(y ~ x | z, data = dat, first_stage = TRUE)
+#' tidy(fit_fs$first_stage$x)
+#'
 #' # Weak-instrument, endogeneity, and overidentification tests
 #' summary(iv_robust(y ~ x | z, data = dat, diagnostics = TRUE))
+#'
+#' # Anderson-Rubin confidence set: the values of b at which the regression of
+#' # y - b * x on the instrument finds no effect of z. range() reports the set
+#' # as one interval, so check ar_p for a set with more than one piece.
+#' b_grid <- seq(-2, 4, by = 0.01)
+#' ar_p <- sapply(b_grid, function(b) {
+#'   lm_robust(I(y - b * x) ~ z, data = dat)$p.value[["z"]]
+#' })
+#' range(b_grid[ar_p > 0.05])
+#' confint(fit)["x", ]
 #'
 #' @export
 iv_robust <- function(formula,
@@ -117,8 +185,10 @@ iv_robust <- function(formula,
                       ci = TRUE,
                       alpha = .05,
                       diagnostics = FALSE,
+                      first_stage = FALSE,
                       return_vcov = TRUE,
-                      try_cholesky = FALSE) {
+                      try_cholesky = FALSE,
+                      df_type = NULL) {
   datargs <- rlang::enquos(
     formula = formula,
     weights = weights,
@@ -131,6 +201,7 @@ iv_robust <- function(formula,
 
   has_fe  <- !is.null(model_data[["fixed_effects"]])
   fe_rank <- 0L
+  fe_rank_k <- NULL
   fe_lev <- NULL
   yoriginal <- NULL
 
@@ -144,11 +215,9 @@ iv_robust <- function(formula,
   }
 
   if (has_fe) {
-    if (diagnostics) {
-      warning("Diagnostics are not available with `fixed_effects`. Skipping.")
-      diagnostics <- FALSE
-    }
     yoriginal  <- as.matrix(model_data[["outcome"]])
+    zoriginal <- model_data[["instrument_matrix"]]
+    zoriginal <- zoriginal[, colnames(zoriginal) != "(Intercept)", drop = FALSE]
     model_data <- demean_fes(model_data)
     model_data[["instrument_matrix"]] <- demean_matrix_by_fes(
       model_data[["instrument_matrix"]], model_data
@@ -165,6 +234,10 @@ iv_robust <- function(formula,
                            leverage = needs_fe_leverage(se_type, !is.null(model_data[["cluster"]])))
     fe_rank <- fe_proj[["rank"]]
     fe_lev <- fe_proj[["leverage"]]
+    if (identical(se_type, "stata_nested") && !is.null(model_data[["cluster"]])) {
+      fe_rank_k <- fe_rank_unnested(model_data[["fe_codes"]], model_data[["cluster"]],
+                                    model_data[["weights"]], fe_rank)
+    }
 
     # There is nothing to instrument once the fixed effects have absorbed the
     # whole design. 1.0.6 reached the solver and died on "length of 'dimnames'
@@ -179,12 +252,25 @@ iv_robust <- function(formula,
     }
   }
 
+  # The absorbed fixed effects as every fit on the demeaned data needs them:
+  # the second stage, the first-stage fits, and the regressions behind the
+  # diagnostics. By FWL each of those is the fit with the dummies, given the
+  # dummies' rank, leverage, and, for CR2 and CR3, the dummies themselves.
+  fe_args <- list(
+    fe_rank = fe_rank,
+    fe_leverage = fe_lev,
+    femat = if (has_fe && needs_fe_dummies(se_type, df_type, !is.null(model_data[["cluster"]])))
+      fe_dummy_matrix(model_data)
+      else NULL,
+    fe_rank_k = if (is.null(fe_rank_k)) fe_rank else fe_rank_k
+  )
+
   # -----------
   # First stage
   # -----------
 
   has_int <- attr(model_data$terms, "intercept")
-  first_stage <-
+  stage1 <-
     lm_robust_fit(
       y = model_data$design_matrix,
       X = model_data$instrument_matrix,
@@ -204,29 +290,24 @@ iv_robust <- function(formula,
   # ------
   # Second stage
   # ------
-  colnames(first_stage$fitted.values) <- colnames(model_data$design_matrix)
+  colnames(stage1$fitted.values) <- colnames(model_data$design_matrix)
 
-  fitted_values <- zero_underidentified(model_data, first_stage)
+  fitted_values <- zero_underidentified(model_data, stage1)
 
-  second_stage <-
-    lm_robust_fit(
-      y = model_data$outcome,
-      X = fitted_values,
-      weights = model_data$weights,
-      cluster = model_data$cluster,
-      ci = ci,
-      se_type = se_type,
-      has_int = attr(model_data$terms, "intercept"),
-      alpha = alpha,
-      return_vcov = return_vcov,
-      try_cholesky = try_cholesky,
-      iv_stage = list(2, model_data$design_matrix),
-      fe_rank = fe_rank,
-      fe_leverage = fe_lev,
-      femat = if (has_fe && needs_fe_dummies(se_type))
-        fe_dummy_matrix(model_data)
-        else NULL
-    )
+  second_stage <- do.call(lm_robust_fit, c(list(
+    y = model_data$outcome,
+    X = fitted_values,
+    weights = model_data$weights,
+    cluster = model_data$cluster,
+    ci = ci,
+    se_type = se_type,
+    has_int = attr(model_data$terms, "intercept"),
+    alpha = alpha,
+    return_vcov = return_vcov,
+    try_cholesky = try_cholesky,
+    iv_stage = list(2, model_data$design_matrix),
+    df_type = df_type
+  ), fe_args))
 
   return_list <- lm_return(
     second_stage,
@@ -237,14 +318,61 @@ iv_robust <- function(formula,
   se_type <- return_list[["se_type"]]
 
   # ------
+  # First-stage fits
+  # ------
+  # One lm_robust fit per endogenous regressor, on every instrument, with the
+  # second stage's variance, clusters, weights, and absorbed fixed effects, so
+  # that each is the fit lm_robust() returns for `x ~ <instruments>` called
+  # with the same arguments (#335).
+  roles <- instrument_roles(model_data, stage1)
+  if (first_stage) {
+    iv_call <- match.call()
+    instruments_rhs <- formula(model_data[["formula"]], lhs = 0, rhs = 2)[[2]]
+    first_stage_data <- model_data
+    first_stage_data[["design_matrix"]] <- model_data[["instrument_matrix"]]
+    first_stage_data[["terms"]] <- terms(model_data[["formula"]], rhs = 2)
+    if (has_fe) first_stage_data[["Xoriginal"]] <- zoriginal
+    return_list[["first_stage"]] <- setNames(lapply(roles[["endog"]], function(endog) {
+      first_stage_data[["outcome"]] <- model_data[["design_matrix"]][, endog, drop = FALSE]
+      fit <- do.call(lm_robust_fit, c(list(
+        y = first_stage_data[["outcome"]],
+        X = first_stage_data[["design_matrix"]],
+        weights = model_data[["weights"]],
+        cluster = model_data[["cluster"]],
+        ci = ci,
+        se_type = se_type,
+        has_int = attr(first_stage_data[["terms"]], "intercept"),
+        alpha = alpha,
+        return_vcov = return_vcov,
+        try_cholesky = try_cholesky,
+        df_type = df_type
+      ), fe_args))
+      fit <- lm_return(fit, model_data = first_stage_data, formula = NULL)
+      if (has_fe) {
+        fit <- fe_full_scale(fit, model_data[["Xoriginal"]][, endog], first_stage_data)
+      }
+      # The call lm_robust() would be given for this fit, where the endogenous
+      # regressor is a term of its own. A factor's dummy column is not, and
+      # there is no such call to record.
+      if (endog %in% attr(model_data[["terms_regressors"]], "term.labels")) {
+        fit_call <- iv_call[!names(iv_call) %in% c("diagnostics", "first_stage")]
+        fit_call[[1L]] <- quote(lm_robust)
+        fit_call[["formula"]] <- call("~", str2lang(endog), instruments_rhs)
+        fit[["call"]] <- fit_call
+      }
+      class(fit) <- "lm_robust"
+      fit
+    }), roles[["endog"]])
+  }
+
+  # ------
   # diagnostics
   # ------
   if (diagnostics) {
 
-    roles <- instrument_roles(model_data, first_stage)
     endog <- roles[["endog"]]
 
-    first_stage_fits <- first_stage[["fitted.values"]][, endog, drop = FALSE]
+    first_stage_fits <- stage1[["fitted.values"]][, endog, drop = FALSE]
     colnames(first_stage_fits) <- paste0("fit_", colnames(first_stage_fits))
 
     # Only the endogenous regressors. An exogenous regressor's first-stage
@@ -253,7 +381,7 @@ iv_robust <- function(formula,
     # Both stats::lm() and a pivoted QR at tol = 1e-7 keep such a column, which
     # adds a spurious degree of freedom to the test's numerator.
     first_stage_residuals <-
-      (model_data$design_matrix - first_stage[["fitted.values"]])[, endog, drop = FALSE]
+      (model_data$design_matrix - stage1[["fitted.values"]])[, endog, drop = FALSE]
     colnames(first_stage_residuals) <- paste0("resid_", endog)
 
     extra_instruments <- ncol(roles[["excluded"]]) - length(endog)
@@ -267,7 +395,7 @@ iv_robust <- function(formula,
     # HC0 or CR0 sandwich under every robust se_type, as Wooldridge and Stata
     # define it: the leverage and small-sample refinements correct a
     # coefficient covariance and have no counterpart in a score test.
-    wu_hausman_ftest_val <- wu_hausman_reg_ftest(model_data, first_stage_residuals, se_type)
+    wu_hausman_ftest_val <- wu_hausman_reg_ftest(model_data, first_stage_residuals, se_type, fe_args)
 
     if (extra_instruments) {
       ss_residuals <- model_data$outcome - second_stage[["fitted.values"]]
@@ -295,44 +423,21 @@ iv_robust <- function(formula,
     }
     names(overid_chisqtest_val) <- c("value", "df", "p.value")
 
-    first_stage_ftest_val <- first_stage_ftest(model_data, roles, se_type)
+    first_stage_ftest_val <- first_stage_ftest(model_data, roles, se_type, fe_args)
 
     return_list[["diagnostic_first_stage_fstatistic"]] <- first_stage_ftest_val
     return_list[["diagnostic_endogeneity_test"]] <- wu_hausman_ftest_val
     return_list[["diagnostic_overid_test"]] <- overid_chisqtest_val
   }
   if (has_fe) {
-    for (nm in c("r.squared", "adj.r.squared", "tss", "fstatistic")) {
-      if (!is.null(return_list[[nm]])) {
-        return_list[[paste0("proj_", nm)]] <- return_list[[nm]]
-        return_list[[nm]] <- NULL
-      }
-    }
-    residuals_proj <- drop(return_list[["residuals"]])
-    fitted_full <- drop(yoriginal) - residuals_proj
-    # yoriginal comes from the stripped model data, so the names go back on
-    # here, exactly as lm_return() does it for a fit without fixed effects.
-    fitted_full <- attach_obs_names(fitted_full, model_data)
-    return_list[["fitted.values"]] <- fitted_full
-
-    # The fit's own count, which leaves out zero-weight rows.
-    n_obs <- return_list[["nobs"]]
-    ss <- fe_r2(yoriginal, residuals_proj, model_data[["weights"]])
-    tss_full <- ss[["tss"]]
-    r2_full  <- 1 - ss[["rss"]] / tss_full
-    return_list[["r.squared"]]     <- r2_full
-    return_list[["adj.r.squared"]] <- 1 - (1 - r2_full) * (n_obs - 1L) / return_list[["df.residual"]]
-    return_list[["tss"]]           <- tss_full
-    return_list[["felevels"]]      <- model_data[["fe_level_names"]]
-    return_list[["fixed_effects"]] <- absorbed_group_effects(
-      return_list[["fitted.values"]], return_list[["coefficients"]], model_data
-    )
+    return_list <- fe_full_scale(return_list, yoriginal, model_data)
   }
 
   return_list[["call"]] <- match.call()
+  return_list[["na.action"]] <- model_data[["na.action"]]
 
   return_list[["terms_regressors"]] <- model_data[["terms_regressors"]]
-  return_list[["formula"]] <- formula(formula)
+  return_list[["formula"]] <- iv_two_part_formula(formula(formula))
   class(return_list) <- "iv_robust"
 
   return(return_list)
@@ -363,19 +468,30 @@ get_dendf <- function(lm_fit) {
 # by a pivoted QR at the same tolerance. The weak-instrument F and the
 # overidentification tests are invariant to which basis of that space is used,
 # so where the names already line up no number moves beyond rounding.
+#
+# Both rank decisions are made in the metric the first stage was fit in, rows
+# scaled by sqrt(w). The fitted values are on the scale of the data, so where
+# zero weights make a dummy collinear (#305) the fit reproduces it on every
+# row that counts and misses it on the rows that do not. Measured unweighted,
+# that miss called an exogenous dummy endogenous, gave it a first-stage F of
+# its own, and left the overidentification test on -1 degrees of freedom.
 instrument_roles <- function(model_data, first_stage) {
   X <- model_data$design_matrix
   Z <- model_data$instrument_matrix
+  sw <- if (is.null(model_data$weights)) 1 else sqrt(model_data$weights)
 
-  resid_norm <- sqrt(colSums((X - first_stage[["fitted.values"]])^2))
-  reproduced <- resid_norm <= 1e-7 * sqrt(colSums(X^2))
+  resid_norm <- sqrt(colSums((sw * (X - first_stage[["fitted.values"]]))^2))
+  reproduced <- resid_norm <= 1e-7 * sqrt(colSums((sw * X)^2))
   exogenous <- colnames(X)[reproduced]
 
   candidates <- Z[, !(colnames(Z) %in% colnames(X)), drop = FALSE]
+  weighted_candidates <- sw * candidates
   if (length(exogenous)) {
     candidates <- qr.resid(qr(X[, exogenous, drop = FALSE]), candidates)
+    weighted_candidates <-
+      qr.resid(qr(sw * X[, exogenous, drop = FALSE]), weighted_candidates)
   }
-  basis <- qr(candidates, tol = 1e-7)
+  basis <- qr(weighted_candidates, tol = 1e-7)
 
   list(
     endog = colnames(X)[!reproduced],
@@ -436,12 +552,12 @@ zero_underidentified <- function(model_data, first_stage) {
   fitted_values
 }
 
-first_stage_ftest <- function(model_data, roles, se_type) {
+first_stage_ftest <- function(model_data, roles, se_type, fe_args = list()) {
 
   endog <- roles[["endog"]]
   n_exogenous <- length(roles[["exogenous"]])
 
-  lm_instruments <- lm_robust_fit(
+  lm_instruments <- do.call(lm_robust_fit, c(list(
     y = model_data$design_matrix[, endog, drop = FALSE],
     X = cbind(
       model_data$design_matrix[, roles[["exogenous"]], drop = FALSE],
@@ -454,21 +570,33 @@ first_stage_ftest <- function(model_data, roles, se_type) {
     return_fit = TRUE,
     return_vcov = TRUE,
     ci = FALSE
-  )
+  ), fe_args))
   coef_inst <- as.matrix(lm_instruments[["coefficients"]])
 
   if (n_exogenous == 0L) {
     firststage_nomdf <- lm_instruments[["rank"]]
     firststage_fstat_value <- lm_instruments[["fstatistic"]][seq_len(length(endog))]
   } else {
-    firststage_nomdf <- ncol(roles[["excluded"]])
-    firststage_fstat_value <- compute_fstat(
-      coef_matrix = coef_inst,
-      coef_indices = n_exogenous + seq_len(firststage_nomdf),
-      vcov_fit = lm_instruments[["vcov"]],
-      rank = lm_instruments[["rank"]],
-      nomdf = firststage_nomdf
-    )
+    # The coefficients are padded with NA for any column the first stage
+    # dropped (a dummy that weights have made collinear, say), but the
+    # variance matrix is built on the columns kept. Positions in the one are
+    # not positions in the other, so test only the excluded instruments that
+    # survived and index the variance by their place among the survivors.
+    excluded_idx <- n_exogenous + seq_len(ncol(roles[["excluded"]]))
+    kept <- which(!is.na(coef_inst[, 1L]))
+    tested <- intersect(excluded_idx, kept)
+    firststage_nomdf <- length(tested)
+    firststage_fstat_value <- if (firststage_nomdf == 0L) {
+      rep(NA_real_, ncol(coef_inst))
+    } else {
+      compute_fstat(
+        coef_matrix = coef_inst[kept, , drop = FALSE],
+        coef_indices = match(tested, kept),
+        vcov_fit = lm_instruments[["vcov"]],
+        rank = lm_instruments[["rank"]],
+        nomdf = firststage_nomdf
+      )
+    }
   }
 
   fstat_names <- if (ncol(coef_inst) > 1) {
@@ -494,11 +622,11 @@ first_stage_ftest <- function(model_data, roles, se_type) {
   )
 }
 
-wu_hausman_reg_ftest <- function(model_data, first_stage_residuals, se_type) {
+wu_hausman_reg_ftest <- function(model_data, first_stage_residuals, se_type, fe_args = list()) {
 
   has_int <- 0 %in% attr(model_data$design_matrix, "assign")
 
-  lm_noresids <- lm_robust_fit(
+  lm_noresids <- do.call(lm_robust_fit, c(list(
     y = model_data$outcome,
     X = model_data$design_matrix,
     weights = model_data$weights,
@@ -508,9 +636,9 @@ wu_hausman_reg_ftest <- function(model_data, first_stage_residuals, se_type) {
     ci = FALSE,
     return_fit = TRUE,
     return_vcov = FALSE
-  )
+  ), fe_args))
 
-  lm_resids <- lm_robust_fit(
+  lm_resids <- do.call(lm_robust_fit, c(list(
     y = model_data$outcome,
     X = cbind(model_data$design_matrix, first_stage_residuals),
     weights = model_data$weights,
@@ -520,7 +648,7 @@ wu_hausman_reg_ftest <- function(model_data, first_stage_residuals, se_type) {
     ci = FALSE,
     return_fit = TRUE,
     return_vcov = TRUE
-  )
+  ), fe_args))
 
   coef_noresids <- na.omit(lm_noresids[["coefficients"]])
   coef_resids   <- na.omit(lm_resids[["coefficients"]])

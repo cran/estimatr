@@ -13,7 +13,9 @@
 #'   arm sizes. `data` must hold one row per unit of the design, in the
 #'   design's order, including units assigned to arms outside the contrast.
 #'
-#' @param formula (required) A formula `Y ~ Z`, with one outcome.
+#' @param formula (required) A formula `Y ~ Z`, with one outcome and one
+#'   right-hand-side variable, the treatment. Covariates are refused: the
+#'   estimator does not adjust for them.
 #' @param data (optional) A `data.frame` with one row per unit of the design.
 #' @param condition_prs (required) Treatment probability specification. One of:
 #'   \itemize{
@@ -45,10 +47,15 @@
 #' @param se_type (optional) `"youngs"` (default) or `"none"`.
 #' @param ci (optional) Logical; whether to compute p-values and confidence intervals.
 #' @param alpha (optional) Significance level, 0.05 by default.
+#' @param alternative (optional) The alternative hypothesis: `"two.sided"`
+#'   (default), `"greater"` (the difference, `condition2` minus `condition1`, exceeds zero), or `"less"`. A one-sided
+#'   test puts all of `alpha` in one tail, so its p-value is from that tail and
+#'   its confidence interval is unbounded on the other side, as in
+#'   [stats::t.test()]. Decide the direction before seeing the data.
 #'
 #' @return An object of class `"horvitz_thompson"` with fields
 #'   `coefficients`, `std.error`, `statistic`,
-#'   `p.value`, `conf.low`, `conf.high`, `df`,
+#'   `p.value`, `conf.low`, `conf.high`, `df`, `alpha`, `alternative`,
 #'   `nobs` (the number of units in the design, including any arms
 #'   outside the contrast), `vcov`, `se_type`, `condition1`,
 #'   `condition2`, `outcome`, and `term`.
@@ -91,19 +98,32 @@ horvitz_thompson <- function(formula,
                               condition2 = NULL,
                               se_type = "youngs",
                               ci = TRUE,
-                              alpha = 0.05) {
+                              alpha = 0.05,
+                              alternative = c("two.sided", "less", "greater")) {
 
   se_type <- match.arg(se_type, c("youngs", "none"))
+  alternative <- match.arg(alternative)
 
   # ---- parse formula and data ----
 
-  cpr_q  <- rlang::enquo(condition_prs)
   data_q <- rlang::enquo(data)
-  cpr    <- if (rlang::quo_is_missing(cpr_q)) NULL else rlang::eval_tidy(cpr_q)
   data_df <- if (rlang::quo_is_missing(data_q)) NULL else rlang::eval_tidy(data_q)
+  # `condition_prs = p` names a column of `data`, as it did in 1.x. Evaluated
+  # outside `data`, a column name was "not found", or found a same-named object
+  # in the caller's workspace and used it without a word.
+  cpr_q <- rlang::enquo(condition_prs)
+  cpr <- if (rlang::quo_is_missing(cpr_q)) NULL else rlang::eval_tidy(cpr_q, data = data_df)
 
   m_formula <- rlang::eval_tidy(rlang::enquo(formula))
   stopifnot("`formula` must be a formula" = inherits(m_formula, "formula"))
+  # The estimator read the first right-hand-side variable and fit on it, so
+  # `y ~ z + x` was the fit on `z` with `x` dropped without a word.
+  if (length(all.vars(rlang::f_rhs(m_formula))) > 1) {
+    stop(
+      "'formula' must have only one variable on the right-hand side: the ",
+      "treatment variable.", call. = FALSE
+    )
+  }
   mf <- stats::model.frame(m_formula, data = data_df, na.action = stats::na.omit)
   Y  <- stats::model.response(mf)
   # `as.numeric()` on a matrix response flattens it, and the estimator then
@@ -164,7 +184,7 @@ horvitz_thompson <- function(formula,
 
   # ---- resolve probabilities and design ----
 
-  prs <- ht_prs(cpr, Z, condition1, condition2, row_idx, data_df)
+  prs <- ht_prs(cpr, condition1, condition2, row_idx, n_original, conds)
 
   # Checked here, after every format has been turned into per-unit
   # probabilities, so one check covers them all. Probabilities outside [0, 1]
@@ -172,6 +192,10 @@ horvitz_thompson <- function(formula,
   # estimate; a probability of 0 for a condition a unit was observed in divided
   # by zero and came back as NaN or Inf without a word.
   probabilities <- c(prs$pi1, prs$pi2)
+  if (anyNA(probabilities)) {
+    stop("`condition_prs` is missing for ", sum(is.na(prs$pi1) | is.na(prs$pi2)),
+         " unit(s) in the analysis.", call. = FALSE)
+  }
   if (!all(is.finite(probabilities)) || any(probabilities < 0 | probabilities > 1)) {
     stop("`condition_prs` gives assignment probabilities outside [0, 1].", call. = FALSE)
   }
@@ -220,18 +244,19 @@ horvitz_thompson <- function(formula,
 
   term <- as.character(condition2)
   vcov_mat <- matrix(std.error^2, 1L, 1L, dimnames = list(term, term))
-  stat <- estimate / std.error
+  tested <- test_and_ci(estimate, std.error, df = Inf, alpha = alpha,
+                        alternative = alternative)
 
   ret <- list(
     coefficients = setNames(estimate, term),
     std.error    = setNames(std.error, term),
-    statistic    = setNames(if (ci) stat else NA_real_, term),
-    p.value      = setNames(if (ci) 2 * stats::pt(abs(stat), Inf, lower.tail = FALSE)
-                            else NA_real_, term),
-    conf.low     = if (ci) estimate - stats::qnorm(1 - alpha / 2) * std.error else NA_real_,
-    conf.high    = if (ci) estimate + stats::qnorm(1 - alpha / 2) * std.error else NA_real_,
+    statistic    = setNames(if (ci) tested$statistic else NA_real_, term),
+    p.value      = setNames(if (ci) tested$p.value else NA_real_, term),
+    conf.low     = if (ci) tested$conf.low else NA_real_,
+    conf.high    = if (ci) tested$conf.high else NA_real_,
     df           = setNames(NA_real_, term),
     alpha        = alpha,
+    alternative  = alternative,
     nobs         = N,
     outcome      = deparse(m_formula[[2L]], nlines = 1L),
     term         = term,
@@ -253,8 +278,7 @@ horvitz_thompson <- function(formula,
 # row_idx: integer vector of original-data row indices for the in-study units.
 # Using original row indices (not model-frame logical) ensures correct
 # probability lookup from pm even when rows were dropped via na.omit.
-ht_prs <- function(cpr, Z, condition1, condition2, row_idx, data_df) {
-  n <- length(Z)  # in-study unit count
+ht_prs <- function(cpr, condition1, condition2, row_idx, n_original, conditions) {
 
   if (inherits(cpr, "ra_declaration")) {
     pm     <- cpr$probabilities_matrix  # N_total × n_conditions
@@ -274,50 +298,78 @@ ht_prs <- function(cpr, Z, condition1, condition2, row_idx, data_df) {
                               c1_col, c2_col, condition1, condition2))
   }
 
-  # Named scalar vector: e.g. c("0"=0.4, "1"=0.6). What makes it one is that
-  # its names ARE the condition labels, not that it is short: a per-unit
-  # probability vector carrying unit names was classified here whenever the
-  # study had ten units or fewer, and every unit then got condition 1's
-  # probability.
-  if (is.numeric(cpr) && !is.null(names(cpr)) &&
-      all(c(as.character(condition1), as.character(condition2)) %in% names(cpr))) {
-    c1_pr <- cpr[as.character(condition1)]
-    c2_pr <- cpr[as.character(condition2)]
-    return(list(pi1 = rep_len(c1_pr, n), pi2 = rep_len(c2_pr, n),
-                design = "simple"))
-  }
+  # Every other format becomes a matrix of the two conditions' probabilities
+  # with one row per row of the data, subset by `row_idx` in this one place.
+  # Each format had been indexed on its own, and the matrix, data frame, and
+  # vector formats were not indexed at all: after `na.omit()` or the arm filter
+  # each surviving unit was paired with another unit's probabilities (#431).
+  pm <- ht_unit_prs(cpr, condition1, condition2, n_original, conditions)
+  list(pi1 = pm[row_idx, 1L], pi2 = pm[row_idx, 2L], design = "simple")
+}
 
-  # Per-unit vector (length == n): treatment probability for each unit
-  if (is.numeric(cpr) && length(cpr) == n) {
-    return(list(pi1 = 1 - cpr, pi2 = cpr, design = "simple"))
-  }
-
-  # A named vector of the wrong length is a named probability vector whose
-  # names miss a condition. It fell through to "Unrecognised `condition_prs`
-  # format", which sent the user looking for a format problem that was not
-  # there.
-  if (is.numeric(cpr) && !is.null(names(cpr))) {
-    stop(
-      "`condition_prs` is a named probability vector, but its names (",
-      paste(names(cpr), collapse = ", "), ") do not include both conditions (",
-      condition1, ", ", condition2, ").",
-      call. = FALSE
-    )
-  }
-
-  # Two-column matrix or data frame
-  if ((is.matrix(cpr) || is.data.frame(cpr)) && ncol(cpr) == 2L) {
-    cnames <- colnames(cpr)
-    c1_col <- match(as.character(condition1), cnames)
-    c2_col <- match(as.character(condition2), cnames)
-    if (is.na(c1_col) || is.na(c2_col))
-      stop("condition1/condition2 not found in condition_prs column names.")
-    return(list(pi1 = cpr[, c1_col], pi2 = cpr[, c2_col], design = "simple"))
-  }
+ht_unit_prs <- function(cpr, condition1, condition2, n_original, conditions) {
+  pair <- as.character(c(condition1, condition2))
 
   if (is.null(cpr))
     stop("Must supply `condition_prs`: an ra_declaration, named probability ",
          "vector, or per-unit probability matrix.")
+
+  if (is.numeric(cpr) && is.null(dim(cpr))) {
+    # What makes a vector one of condition probabilities is that its names ARE
+    # condition labels, not that it is short: a per-unit vector carrying unit
+    # names was read as one whenever the study had ten units or fewer, and
+    # every unit then got condition 1's probability. Unit names 0 to n - 1
+    # include both conditions' labels, so every name has to be a condition.
+    if (!is.null(names(cpr)) && all(pair %in% names(cpr)) &&
+        all(names(cpr) %in% as.character(conditions))) {
+      return(matrix(cpr[pair], n_original, 2L, byrow = TRUE))
+    }
+    # A named vector of the wrong length is a named probability vector whose
+    # names miss a condition, not a format problem.
+    if (!is.null(names(cpr)) && length(cpr) != n_original) {
+      stop(
+        "`condition_prs` is a named probability vector, but its names (",
+        paste(names(cpr), collapse = ", "), ") do not include both conditions (",
+        condition1, ", ", condition2, ").",
+        call. = FALSE
+      )
+    }
+    if (length(cpr) != n_original) {
+      stop(
+        "`condition_prs` has ", length(cpr), " entries but the data has ",
+        n_original, " rows. Per-unit probabilities need one entry for every ",
+        "row of the data, in order, including rows dropped for missing values.",
+        call. = FALSE
+      )
+    }
+    # One probability per unit describes two conditions. With three, `1 - p`
+    # is not the probability of `condition1`, and the estimate was wrong.
+    if (length(conditions) > 2L) {
+      stop(
+        "`condition_prs` is a vector of per-unit treatment probabilities, ",
+        "which describes two conditions, but the treatment has ",
+        length(conditions), " (", paste(conditions, collapse = ", "), "). Pass a two-column matrix of per-unit ",
+        "probabilities with columns named ", condition1, " and ", condition2,
+        ", or an `ra_declaration`.",
+        call. = FALSE
+      )
+    }
+    return(cbind(1 - cpr, cpr))
+  }
+
+  if ((is.matrix(cpr) || is.data.frame(cpr)) && ncol(cpr) == 2L) {
+    if (nrow(cpr) != n_original) {
+      stop("`condition_prs` has ", nrow(cpr), " rows but the data has ",
+           n_original, " rows. Per-unit probabilities need one row for every ",
+           "row of the data, in order, including rows dropped for missing ",
+           "values.", call. = FALSE)
+    }
+    cols <- match(pair, colnames(cpr))
+    if (anyNA(cols))
+      stop("condition1/condition2 not found in condition_prs column names.")
+    return(as.matrix(cpr)[, cols, drop = FALSE])
+  }
+
   stop("Unrecognised `condition_prs` format.")
 }
 

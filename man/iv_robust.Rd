@@ -15,13 +15,21 @@ iv_robust(
   ci = TRUE,
   alpha = 0.05,
   diagnostics = FALSE,
+  first_stage = FALSE,
   return_vcov = TRUE,
-  try_cholesky = FALSE
+  try_cholesky = FALSE,
+  df_type = NULL
 )
 }
 \arguments{
-\item{formula}{(required) An object of class formula with regressors and instruments,
-e.g. \code{y ~ x1 + x2 | z1 + z2}.}
+\item{formula}{(required) An object of class formula with regressors and
+instruments, in either of two forms. The two-part \code{y ~ x1 + d | x1 + z1 + z2} lists the regressors left of the bar and every instrument right of it,
+so an exogenous regressor appears on both sides. The three-part \code{y ~ x1 | d | z1 + z2}, the syntax of \code{ivreg::ivreg()}, lists the exogenous
+regressors, the endogenous regressors, and the excluded instruments once
+each, and fits the same model; as in \code{ivreg::ivreg()},
+\code{formula(fit)} returns its two-part form with the endogenous regressors
+first, \code{y ~ d + x1 | z1 + z2 + x1}, and the coefficients follow that
+order.}
 
 \item{data}{(optional) A \code{data.frame}}
 
@@ -33,15 +41,18 @@ e.g. \code{y ~ x1 + x2 | z1 + z2}.}
 
 \item{fixed_effects}{(optional) A one-sided formula of fixed effects to absorb,
 such as \code{~ blockID}. Uses FWL demeaning (see \code{\link[=lm_robust]{lm_robust()}} for details and
-SE type restrictions). Diagnostics are not available with \code{fixed_effects}.}
+SE type restrictions). The diagnostics are those of the same model with
+the fixed effects as dummies among both the regressors and the instruments.}
 
 \item{se_type}{(optional) The standard error type. \code{"HC2"} and \code{"HC3"} work with
 \code{fixed_effects} at any number of factors: the second stage runs on fitted
 regressors, but those are demeaned by the same fixed effects, so the
 leverage decomposition \code{\link[=lm_robust]{lm_robust()}} describes applies unchanged. \code{"CR2"}
-with \code{fixed_effects} expands the dummies, as in estimatr 1.0.6.
+and \code{"CR3"} with \code{fixed_effects} expand the dummies, as CR2 did in
+estimatr 1.0.6.
 Defaults: \code{"HC2"} (no clusters, with or without FE), \code{"CR2"} (clusters, no
-FE), \code{"CR0"} (clusters, with FE).}
+FE), \code{"CR0"} (clusters, with FE). \code{"stata"} and \code{"stata_nested"} count
+K as \code{\link[=lm_robust]{lm_robust()}} describes.}
 
 \item{ci}{(optional) Logical. Whether to compute p-values and confidence intervals.}
 
@@ -68,6 +79,12 @@ no more clusters than restrictions. All three reproduce Stata's
 the test suite's Stata fixture that Stata answers, except the robust score
 test after aweights under \code{forceweights}, where Stata computes the
 frequency-weight statistic instead.}
+
+\item{first_stage}{(optional) Logical. Whether to return the first-stage
+regressions in \code{first_stage}, one \code{\link[=lm_robust]{lm_robust()}} fit per endogenous
+regressor (see Value). \code{FALSE} by default, as \code{diagnostics} is: the fits
+are not needed for the estimates, and on 100,000 rows they add about two
+thirds to the running time and double the size of the object.}
 
 \item{return_vcov}{(optional) Logical. Whether to return the vcov matrix.}
 
@@ -100,6 +117,8 @@ regressor whose true effect is zero. To check a design directly, scale the
 columns first, since the unscaled condition number of a design in mixed
 units is large for a reason that does not affect the fit:
 \code{kappa(sweep(X, 2, sqrt(colSums(X^2)), "/"), exact = TRUE)}.}
+
+\item{df_type}{(optional) The degrees of freedom (see \code{\link[=lm_robust]{lm_robust()}})}
 }
 \value{
 An object of class \code{"iv_robust"}, a list holding the estimate table in \code{coefficients}, \code{std.error}, \code{df}, \code{statistic},
@@ -111,7 +130,13 @@ and \code{res_var}; the summary statistics \code{r.squared}, \code{adj.r.squared
 
 \code{residuals} are the structural residuals, \verb{y - X beta}, rather than the
 second-stage ones. \code{ei.iv}, \code{terms_regressors}, and \code{formula} record the
-two-stage structure. With \code{diagnostics = TRUE} the object also holds
+two-stage structure. With \code{first_stage = TRUE}, \code{first_stage} is a list
+of \code{\link[=lm_robust]{lm_robust()}} fits, one per endogenous regressor and named by it, each the regression of that
+regressor on every instrument with the fit's \code{se_type}, clusters, weights,
+fixed effects, and \code{df_type}, so \code{tidy()}, \code{summary()}, and table packages
+take them as they are (see the examples). Each equals the \code{\link[=lm_robust]{lm_robust()}}
+call recorded in its \code{call}, which is \code{NULL} for the dummy column of an
+endogenous factor. With \code{diagnostics = TRUE} the object also holds
 \code{diagnostic_first_stage_fstatistic}, \code{diagnostic_endogeneity_test}, and
 \code{diagnostic_overid_test}.
 }
@@ -120,6 +145,35 @@ Fits a two-stage least squares instrumental variables regression and
 returns heteroskedasticity-robust or cluster-robust standard errors, with
 optional weak-instrument, Wu-Hausman, and overidentification diagnostics.
 }
+\section{Weak instruments}{
+
+The confidence intervals in \code{conf.low} and \code{conf.high} are Wald intervals,
+and they rely on a strong first stage. When the instruments barely move the
+endogenous regressor, they can cover the true coefficient far less often
+than \code{1 - alpha}; a small first-stage F from \code{diagnostics = TRUE} is the
+usual warning sign.
+
+The Anderson-Rubin (1949) test keeps its size however weak the instruments
+are, and \code{\link[=lm_robust]{lm_robust()}} computes it directly. To test that the coefficient
+on the endogenous regressor \code{x} equals \code{b}, regress \code{y - b * x} on the
+excluded instruments and the exogenous regressors, with the \code{se_type},
+\code{clusters}, \code{weights}, and \code{fixed_effects} of the IV fit, and test that the
+coefficients on the excluded instruments are zero. With one instrument that
+test is the instrument's own row of the fit; with several it is the
+\code{joint_hypothesis} of
+\code{lh_robust(..., linear_hypothesis = c("z1 = 0", "z2 = 0"))}. At
+\code{b = 0} the regression is the reduced form, which in an experiment that
+randomizes the instrument is the intent-to-treat regression.
+
+The Anderson-Rubin confidence set is every \code{b} that the test does not
+reject, found over a grid (see the examples). Under a weak first stage it
+need not be an interval: it can be the union of two rays or the whole real
+line, which says that the data rule out no value of the coefficient. A set
+that reaches either end of the grid should be checked on a wider one. With
+several endogenous regressors, the same regression with \code{y} minus each
+regressor times its hypothesized value tests all of them jointly.
+}
+
 \examples{
 set.seed(25)
 n <- 200
@@ -131,11 +185,29 @@ dat$y <- dat$x + rnorm(n)
 fit <- iv_robust(y ~ x | z, data = dat)
 tidy(fit)
 
+# Exogenous regressors, endogenous regressors, and instruments, each once
+dat$w <- rnorm(n)
+iv_robust(y ~ w | x | z, data = dat)
+
 # The same variance menu as lm_robust()
 iv_robust(y ~ x | z, data = dat, se_type = "classical")
 iv_robust(y ~ x | z, data = dat, clusters = cl)
 
+# The first stage, one lm_robust fit per endogenous regressor
+fit_fs <- iv_robust(y ~ x | z, data = dat, first_stage = TRUE)
+tidy(fit_fs$first_stage$x)
+
 # Weak-instrument, endogeneity, and overidentification tests
 summary(iv_robust(y ~ x | z, data = dat, diagnostics = TRUE))
+
+# Anderson-Rubin confidence set: the values of b at which the regression of
+# y - b * x on the instrument finds no effect of z. range() reports the set
+# as one interval, so check ar_p for a set with more than one piece.
+b_grid <- seq(-2, 4, by = 0.01)
+ar_p <- sapply(b_grid, function(b) {
+  lm_robust(I(y - b * x) ~ z, data = dat)$p.value[["z"]]
+})
+range(b_grid[ar_p > 0.05])
+confint(fit)["x", ]
 
 }

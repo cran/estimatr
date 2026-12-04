@@ -97,6 +97,9 @@ summary_lm_model <- function(object) {
 
   return_list[["coefficients"]] <- summarize_tidy(object)
   return_list[["nobs"]] <- nobs(object)
+  # summary.lm()'s name for it; sigma() cannot be used here because the
+  # multi-outcome loop subsets res_var but not the residuals
+  return_list[["sigma"]] <- sqrt(object[["res_var"]])
 
   class(return_list) <- "summary.lm_robust"
   return(return_list)
@@ -123,12 +126,18 @@ summarize_tidy <- function(object, test = "t", ...) {
   remove_cols <- c("term", "outcome")
 
   tidy_out <- tidy(object, ...)
+  p_label <- switch(
+    fit_alternative(object),
+    two.sided = paste0("Pr(>|", test, "|)"),
+    greater = paste0("Pr(>", test, ")"),
+    less = paste0("Pr(<", test, ")")
+  )
   colnames(tidy_out)[2:8] <-
     c(
       "Estimate",
       "Std. Error",
       paste0(test, " value"),
-      paste0("Pr(>|", test, "|)"),
+      p_label,
       "CI Lower",
       "CI Upper",
       "DF"

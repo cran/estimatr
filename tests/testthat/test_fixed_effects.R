@@ -162,12 +162,31 @@ test_that("no FE fes flag is FALSE", {
   expect_false(m$fes)
 })
 
-test_that("iv_robust FE diagnostics are suppressed with warning", {
-  expect_warning(
-    iv_robust(y ~ z | iv, data = dat, fixed_effects = ~bl, diagnostics = TRUE,
-              se_type = "HC1"),
-    "Diagnostics"
+test_that("#409: iv_robust diagnostics with fixed effects are those of the dummies", {
+  set.seed(343)
+  n <- 160
+  di <- data.frame(z1 = rnorm(n), z2 = rnorm(n), x = rnorm(n), cl = rep(1:20, each = 8),
+                   g = factor(rep(1:8, 20)), h = factor(rep(1:5, 32)), w = runif(n))
+  di$d1 <- di$z1 + 0.5 * di$z2 + as.numeric(di$g) / 4 + rnorm(n)
+  di$y <- di$d1 + di$x + as.numeric(di$g) / 3 + rnorm(n) + 0.4 * (di$d1 - di$z1)
+  cases <- list(
+    list(se_type = "classical"),
+    list(se_type = "HC1"),
+    list(se_type = "HC2"),
+    list(clusters = quote(cl), se_type = "CR0"),
+    list(clusters = quote(cl), se_type = "CR2"),
+    list(clusters = quote(cl), se_type = "stata"),
+    list(weights = quote(w), se_type = "HC2")
   )
+  diagnostics <- c("diagnostic_first_stage_fstatistic", "diagnostic_endogeneity_test",
+                   "diagnostic_overid_test")
+  for (a in cases) {
+    absorbed <- do.call(iv_robust, c(list(y ~ d1 + x | z1 + z2 + x, data = quote(di),
+                                          fixed_effects = ~ g + h, diagnostics = TRUE), a))
+    dummies <- do.call(iv_robust, c(list(y ~ d1 + x + g + h | z1 + z2 + x + g + h,
+                                         data = quote(di), diagnostics = TRUE), a))
+    expect_equal(absorbed[diagnostics], dummies[diagnostics], tolerance = 1e-9)
+  }
 })
 
 # ---- The fixed-effects term keeps its name when rows are dropped ----
@@ -458,4 +477,116 @@ test_that("every input shape gives the fixed-effects fits row names to re-attach
   m <- cbind(y = y, x = x)
   expect_equal(names(lm_robust(m[, "y"] ~ m[, "x"], fixed_effects = ~ g)$fitted.values),
                as.character(seq_len(n)))
+})
+
+# By Frisch-Waugh-Lovell the absorbed design's bread is the coefficients' block
+# of the dummy fit's, and so is every sandwich built from it. bread() on a
+# fixed-effects fit had been refused, and a version built on model.matrix(),
+# the undemeaned design, ignored the fixed effects altogether (#422).
+test_that("#422: sandwich methods on a fixed-effects fit are the dummy fit's block", {
+  skip_if_not_installed("sandwich")
+  # Earlier test files load clubSandwich, whose bread() replaces estimatr's for
+  # the rest of the session. Its 0.7.0 bread on a weighted fixed-effects fit is
+  # not lm's block (about 4 percent off here). These are estimatr's methods
+  # under test.
+  with_estimatr_bread <- function(code) {
+    classes <- c("lm_robust", "iv_robust")
+    table <- asNamespace("sandwich")[[".__S3MethodsTable__."]]
+    old <- mget(paste0("bread.", classes), envir = table)
+    on.exit(for (i in seq_along(classes)) {
+      registerS3method("bread", classes[i], old[[i]], envir = asNamespace("sandwich"))
+    })
+    for (cls in classes) {
+      registerS3method("bread", cls, get(paste0("bread.", cls), envir = asNamespace("estimatr")),
+                       envir = asNamespace("sandwich"))
+    }
+    force(code)
+  }
+  set.seed(343)
+  n <- 300
+  d <- data.frame(
+    g = factor(sample(1:30, n, TRUE)), h = factor(sample(1:6, n, TRUE)),
+    x1 = rnorm(n), x2 = rnorm(n), w = runif(n)
+  )
+  d$w[1:4] <- 0
+  d$z <- d$x2 + rnorm(n)
+  d$x1 <- d$x1 + as.numeric(d$g) / 5
+  d$y <- as.numeric(d$g) / 10 + d$x1 + rnorm(n)
+
+  expect_block <- function(full, fe) {
+    b <- names(coef(fe))
+    expect_equal(sandwich::bread(full)[b, b], sandwich::bread(fe))
+    expect_equal(sandwich::sandwich(full)[b, b], sandwich::sandwich(fe))
+    for (type in c("HC0", "HC2", "HC3")) {
+      expect_equal(sandwich::vcovHC(full, type = type)[b, b],
+                   sandwich::vcovHC(fe, type = type))
+    }
+    expect_equal(unname(hatvalues(full)), unname(hatvalues(fe)))
+  }
+
+  with_estimatr_bread({
+  expect_block(lm(y ~ 0 + g + x1 + x2, d), lm_robust(y ~ x1 + x2, d, fixed_effects = ~g))
+  expect_block(lm(y ~ g + h + x1 + x2, d), lm_robust(y ~ x1 + x2, d, fixed_effects = ~g + h))
+  expect_block(
+    lm_robust(y ~ 0 + g + x1 + x2, d, weights = w),
+    lm_robust(y ~ x1 + x2, d, fixed_effects = ~g, weights = w)
+  )
+  expect_block(
+    iv_robust(y ~ 0 + g + x1 + x2 | g + z + x2, d),
+    iv_robust(y ~ x1 + x2 | z + x2, d, fixed_effects = ~g)
+  )
+  expect_block(
+    iv_robust(y ~ 0 + g + x1 + x2 | g + z + x2, d, weights = w),
+    iv_robust(y ~ x1 + x2 | z + x2, d, fixed_effects = ~g, weights = w)
+  )
+
+  # vcovHC(type = "HC2") is the fit's own HC2 variance
+  fe <- lm_robust(y ~ x1 + x2, d, fixed_effects = ~g + h, se_type = "HC2")
+  expect_equal(sandwich::vcovHC(fe, type = "HC2"), vcov(fe))
+  })
+})
+
+test_that("a one-column fixed effects matrix keeps its shape when rows are dropped (#430)", {
+  d <- datasets::ChickWeight
+  d$Chick[3:8] <- NA_integer_
+  dropped <- suppressWarnings(
+    lm_robust(weight ~ Time:Diet, data = d, fixed_effects = ~Chick)
+  )
+  complete <- lm_robust(
+    weight ~ Time:Diet, data = d, subset = !is.na(Chick), fixed_effects = ~Chick
+  )
+  # estimatr's method by name: clubSandwich, loaded by another test file,
+  # registers its own model.frame() for lm_robust.
+  fe_dropped <- estimatr:::model.frame.lm_robust(dropped)[["(fixed_effects)"]]
+  fe_complete <- estimatr:::model.frame.lm_robust(complete)[["(fixed_effects)"]]
+  expect_equal(dim(fe_dropped), c(nrow(d) - 6L, 1L))
+  expect_identical(dimnames(fe_dropped), dimnames(fe_complete))
+  expect_equal(unname(fe_dropped), unname(fe_complete))
+
+  d$x <- d$Time
+  d$x[1:2] <- NA
+  scaled <- estimatr:::model.frame.lm_robust(lm_robust(weight ~ scale(x), data = d))
+  expect_equal(dim(scaled[["scale(x)"]]), c(nrow(d) - 2L, 1L))
+})
+
+test_that("a fixed-effects formula held in a variable is the one the methods use", {
+  # terms(), hatvalues(), and model.frame() re-evaluated the call's
+  # `fixed_effects` expression outside the caller, so a formula held in a local
+  # variable was "not found", and a same-named object in the workspace was
+  # used in its place without a word. The fit now stores the formula it used.
+  set.seed(343)
+  d <- data.frame(y = rnorm(30), x = rnorm(30), g = rep(letters[1:3], 10))
+  direct <- lm_robust(y ~ x, data = d, fixed_effects = ~ g)
+  fit_in <- function(d) {
+    fe <- ~ g
+    lm_robust(y ~ x, data = d, fixed_effects = fe)
+  }
+  fe <- ~ x
+  held <- fit_in(d)
+  expect_identical(attr(terms(held), "term.labels"), attr(terms(direct), "term.labels"))
+  expect_equal(hatvalues(held), hatvalues(direct))
+  expect_equal(
+    estimatr:::model.frame.lm_robust(held)[["g"]],
+    estimatr:::model.frame.lm_robust(direct)[["g"]]
+  )
 })
